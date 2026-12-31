@@ -1,0 +1,378 @@
+body {
+	margin: 0;
+}
+:focus-visible {
+	outline: 3px solid #bd6317;
+	outline-offset: -2px;
+}
+.console {
+	font-variant-numeric: tabular-nums;
+	background: white;
+}
+.console header,
+.console footer {
+	padding: 9px 18px;
+}
+.console header {
+	box-shadow: 0 1px 5px #15303a0a;
+	z-index: 1;
+}
+.logo i {
+	background: linear-gradient(
+		130deg,
+		#0c716c 0 27%,
+		#16314a 28% 78%,
+		#d78423 79%
+	);
+	color: white;
+	border-radius: 10px 3px;
+}
+.console button,
+.console select {
+	padding: 7px 11px;
+}
+.console section {
+	padding-top: 44px;
+}
+.console nav {
+	top: 6px;
+}
+.console footer {
+	gap: 5px;
+	max-height: 55dvh;
+	overflow: auto;
+}
+.console footer > .row {
+	flex-wrap: wrap;
+	gap: 5px 12px;
+}
+.console footer > button {
+	justify-self: start;
+	font-size: 12px;
+	padding: 3px 8px;
+}
+.console .row small {
+	letter-spacing: 0.04em;
+}
+.console .row input {
+	min-width: 70px;
+}
+.console .view {
+	overflow: hidden;
+}
+.console .dual .view {
+	padding-bottom: 66px;
+}
+.console .summary {
+	bottom: 3px;
+	background: #f6f8f5ed;
+	line-height: 1.55;
+}
+.console .summary button {
+	padding: 4px 9px;
+}
+.console .dual [data-active="true"] .summary button {
+	background: #12585b;
+	color: white;
+}
+aside {
+	top: 49px;
+	border: 1px solid #c8d7ce;
+	width: min(356px, 94%);
+	background: #fffefafa;
+	overflow-wrap: anywhere;
+}
+aside h3 {
+	margin: 5px 0;
+}
+aside small,
+aside select,
+details {
+	display: block;
+	margin: 9px 0;
+}
+aside code {
+	line-height: 1.55;
+}
+summary {
+	cursor: pointer;
+}
+.console .fallback {
+	padding: 18px 390px 16px 25px;
+	overflow: auto;
+	height: 100%;
+	background: #f6f8f6;
+}
+.console .fallback button {
+	display: block;
+	width: 100%;
+	text-align: left;
+	margin-bottom: 6px;
+}
+.console .fallback ~ .right button:has(+ table) {
+	display: none;
+}
+@media (max-width: 920px) {
+	.console header small:nth-of-type(2) {
+		display: none;
+	}
+}
+@media (max-width: 720px) {
+	.console .fallback {
+		padding: 0 12px;
+	}
+	.console .fallback ~ .right {
+		top: 38%;
+	}
+}
+.detail {
+	margin: 10px 0;
+	padding: 5px 12px;
+	border-radius: 6px;
+	border-left: 3px solid #087c6b;
+	background: #ebf6f1;
+}
+.route {
+	display: flex;
+	overflow: auto;
+	gap: 5px;
+}
+.console footer > * {
+	min-width: 0;
+}
+.console footer {
+	grid-template-columns: minmax(0, 1fr);
+}
+.water {
+	--title: clamp(160px, 20vw, 320px);
+	--elapsed: 98px;
+}
+.console .instruments {
+	gap: 5px;
+}
+.console .instruments :is(button, select) {
+	padding: 4px 9px;
+	font-size: 12px;
+}
+.water .ops {
+	display: block;
+	max-height: 136px;
+	overflow: auto;
+	overscroll-behavior: contain;
+	margin-top: 4px;
+}
+.size2 .ops {
+	max-height: 29dvh;
+}
+.ticks,
+.console .water .operation {
+	display: grid;
+	align-items: center;
+	grid-template-columns: var(--title) minmax(0, 1fr) var(--elapsed);
+	width: 100%;
+	max-width: none;
+	padding: 0;
+	text-align: right;
+}
+.ticks {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	background: #f6f7f3;
+	padding-block: 3px;
+}
+.ticks code {
+	display: flex;
+	justify-content: space-between;
+}
+.ticks small:first-child {
+	text-align: left;
+	padding-left: 22px;
+}
+.ticks small {
+	font-size: 10px;
+}
+.interval {
+	position: relative;
+}
+.console .water .operation {
+	height: 29px;
+	border: 1px solid transparent;
+	border-bottom-color: #e4e9e5;
+	border-radius: 2px;
+}
+.console .water .operation[aria-pressed="true"] {
+	background: #c7f1e6;
+	border-color: #0c816e;
+}
+.operation > span:first-child {
+	text-align: left;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	overflow: hidden;
+	margin-left: 22px;
+}
+.console .fold {
+	position: absolute;
+	left: 0;
+	top: 2px;
+	width: 21px;
+	height: 24px;
+	padding: 0;
+}
+.rail {
+	height: 100%;
+	position: relative;
+	background: repeating-linear-gradient(
+		90deg,
+		#16314a20 0 1px,
+		transparent 1px 25%
+	);
+}
+.rail span,
+.rail em {
+	position: absolute;
+	top: 28%;
+	bottom: 28%;
+	background: #468781;
+	border-radius: 3px;
+	min-width: 1px;
+}
+.active .rail span {
+	background: #037564;
+}
+.rail em {
+	top: 0;
+	bottom: 0;
+	background: #c86b12;
+	width: 2px;
+}
+.fault {
+	color: #a33420;
+}
+.fault .rail span {
+	background: repeating-linear-gradient(115deg, #b83322 0 5px, #e75e40 5px 7px);
+}
+@media (max-width: 920px) {
+	.console .dual .view {
+		padding-bottom: 33px;
+	}
+	.console header,
+	.console footer {
+		padding: 7px;
+	}
+	.console button,
+	.console select {
+		padding: 7px;
+	}
+	.console .summary {
+		inset: auto 2px 1px;
+	}
+	.console .row {
+		font-size: 12px;
+	}
+}
+@media (max-width: 620px) {
+	.console header {
+		gap: 5px;
+	}
+	.console header small {
+		order: 0;
+		margin-left: auto;
+		margin-right: 0;
+	}
+	.console header:has(.primary) small:first-of-type {
+		flex-grow: 1;
+	}
+	.console header:has(.primary):not(:has([aria-pressed])) small:first-of-type {
+		flex-basis: 47%;
+	}
+	.console header small:nth-of-type(2) {
+		display: none;
+	}
+	.console header .primary {
+		margin-left: 0;
+	}
+	.console nav {
+		flex-wrap: wrap;
+		gap: 3px;
+	}
+	.console nav button {
+		font-size: 11px;
+		padding: 7px 5px;
+	}
+	.console nav .views {
+		width: 106px;
+	}
+	.console nav {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+	}
+	.console nav button:first-child {
+		margin-right: 0;
+	}
+	.console section {
+		padding-top: 74px;
+	}
+	aside {
+		left: 1.5%;
+		top: 76px;
+		bottom: 2px;
+		width: 97%;
+	}
+	.console .summary {
+		font-size: 10px;
+	}
+	.console .summary button {
+		padding: 4px;
+	}
+	.water {
+		--title: 122px;
+		--elapsed: 68px;
+	}
+	.water .operation {
+		font-size: 11px;
+	}
+	.ticks code span:nth-child(even),
+	.instruments small {
+		display: none;
+	}
+	.console footer > .row {
+		gap: 4px 7px;
+	}
+	.console footer code {
+		font-size: 10px;
+	}
+	.console .row input {
+		min-width: 44px;
+	}
+	.console .row small {
+		font-size: 9px;
+	}
+}
+@media (max-height: 600px) {
+	.console header,
+	.console footer {
+		padding: 4px 10px;
+	}
+	.console header button,
+	.console nav button,
+	.console footer button,
+	.console select {
+		padding: 4px 7px;
+	}
+	.console section {
+		padding-top: 38px;
+	}
+	.console .dual .view {
+		padding-bottom: 34px;
+	}
+	.summary small {
+		display: none;
+	}
+	.console .summary {
+		font-size: 11px;
+		line-height: 1;
+		padding: 1px;
+	}
+}
