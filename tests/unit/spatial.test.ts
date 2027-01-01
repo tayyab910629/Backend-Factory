@@ -44,9 +44,100 @@ test("spring stays seated and pipe fittings land on both ports", () => {
 	expect(m.steel.roughnessMap).not.toBe(m.paint.roughnessMap);
 });
 import {
+	assembly,
+	flange,
+	studioFloor,
 	gearPair,
 	sliderCrank,
 } from "../../skills/backend-factory/scripts/mechanics.mjs";
+
+test("studio metals separate reflections and the contact shade fades to zero", () => {
+	const m = finishes({ paint: 0xb4321a, accent: 0xffcc00 });
+	expect(m.polished.roughness).toBeLessThan(m.steel.roughness);
+	expect(m.steel.roughness).toBeLessThan(m.cast.roughness);
+	expect(m.cast.bumpMap).not.toBe(m.steel.bumpMap);
+	const [ground, shade] = studioFloor(3, 2).children;
+	expect(ground.receiveShadow).toBe(true);
+	const material = (
+		shade as Mesh<
+			import("three").PlaneGeometry,
+			import("three").MeshBasicMaterial
+		>
+	).material;
+	const texture = material.map as import("three").DataTexture;
+	const { data, width } = texture.image;
+	const alpha = (x: number) =>
+		data![4 * ((width * width) / 2 + x) + 3] as number;
+	expect(alpha(0)).toBe(0);
+	expect(alpha(width / 2)).toBeGreaterThan(250);
+	for (let i = 1; i < width / 2; i++)
+		expect(alpha(i)).toBeGreaterThanOrEqual(alpha(i - 1));
+	expect(material.depthWrite).toBe(false);
+	expect(() => studioFloor(0, 2)).toThrow();
+});
+
+test("inspection reverses mid-travel without changing joint poses", () => {
+	const root = new Object3D();
+	const rack = assembly(root);
+	const front = rack.part("face", [0, 0, 4]);
+	const side = rack.part("rail", [-2, 0, 0]);
+	const joint = new Object3D();
+	joint.position.set(1, 0, 2);
+	joint.rotation.x = 1;
+	front.add(joint);
+	const position = () => joint.getWorldPosition(new Vector3()).toArray();
+	expect(() => rack.part("face", [1, 1, 1])).toThrow();
+	expect(() => rack.toggle("missing")).toThrow();
+	rack.toggle("face");
+	rack.update(0.31);
+	expect(position()).toEqual([1, 0, 4]);
+	expect(rack.selected("face")).toBe(true);
+	expect(rack.full).toBe(false);
+	rack.all(true);
+	rack.update(0.04);
+	expect(side.position.length()).toBe(0);
+	rack.update(2);
+	expect(rack.full).toBe(true);
+	expect(position()).toEqual([1, 0, 6]);
+	expect(side.position.x).toBe(-2);
+	rack.all(false);
+	rack.update(0.2);
+	expect(rack.active).toBe(true);
+	const interrupted = position();
+	rack.toggle("face");
+	rack.update(0);
+	expect(position()).toEqual(interrupted);
+	rack.update(0.1);
+	expect(position()[2]).toBeGreaterThan(interrupted[2]);
+	rack.all(false);
+	rack.update(1.5);
+	expect(rack.active).toBe(false);
+	expect(position()).toEqual([1, 0, 2]);
+	expect(joint.rotation.x).toBe(1);
+	expect(side.position.length()).toBe(0);
+});
+
+test("flange keeps an open bore and shares hardware across the bolt circle", () => {
+	const m = finishes({ paint: 0x777777, accent: 0xffcc00 });
+	const part = flange(2, 1, 0.4, 8, m.paint, m.steel);
+	expect(part.children).toHaveLength(10);
+	for (const bolt of part.children.slice(0, 8)) {
+		expect(Math.hypot(bolt.position.x, bolt.position.y)).toBeCloseTo(1.58);
+		expect((bolt.children[0] as Mesh).geometry).toBe(
+			(part.children[0].children[0] as Mesh).geometry,
+		);
+	}
+	for (const piece of part.children.slice(8)) {
+		piece.updateMatrix();
+		const vertices = (piece as Mesh).geometry.clone().applyMatrix4(piece.matrix)
+			.attributes.position;
+		let min = Infinity;
+		for (let i = 0; i < vertices.count; i++)
+			min = Math.min(min, Math.hypot(vertices.getX(i), vertices.getY(i)));
+		expect(min).toBeGreaterThanOrEqual(0.99999);
+	}
+	expect(() => flange(1, 1, 1, 4, m.paint, m.steel)).toThrow();
+});
 
 test("the connecting rod stays rigid over a complete stroke", () => {
 	for (let degree = 0; degree <= 360; degree++) {

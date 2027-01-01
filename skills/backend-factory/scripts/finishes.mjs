@@ -29,6 +29,60 @@ export function contactPatch(width, depth, opacity = 0.54) {
 	return patch;
 }
 
+// Transparent studio sweep. Match a softly feathered contact area to the
+// support footprint, leaving the page or environment visible beyond it.
+export function studioFloor(
+	width,
+	depth,
+	{ shadow = 0.105, contact = 0.38 } = {},
+) {
+	if (![width, depth].every((v) => Number.isFinite(v) && v > 0))
+		throw RangeError("Invalid footprint");
+	const group = new T.Group(),
+		scale = Math.max(width, depth);
+	const receiver = new T.Mesh(
+		new T.PlaneGeometry(scale * 12, scale * 12),
+		new T.ShadowMaterial({
+			opacity: shadow,
+			depthWrite: false,
+			color: 0x233043,
+		}),
+	);
+	receiver.rotation.x = -Math.PI / 2;
+	receiver.receiveShadow = true;
+	group.add(receiver);
+	const n = 128,
+		data = new Uint8Array(n * n * 4);
+	for (let y = 0; y < n; y++)
+		for (let x = 0; x < n; x++) {
+			const u = Math.abs((x + 0.5) / n - 0.5) * 3;
+			const v = Math.abs((y + 0.5) / n - 0.5) * 3;
+			const d = Math.hypot(Math.max(0, u - 0.34), Math.max(0, v - 0.28));
+			data[4 * (x + n * y) + 3] = Math.round(
+				255 *
+					(0.56 * Math.exp(-16 * d * d) +
+						0.44 * Math.exp(-2.9 * (u * u + v * v))),
+			);
+		}
+	const map = new T.DataTexture(data, n, n);
+	map.minFilter = map.magFilter = T.LinearFilter;
+	map.needsUpdate = true;
+	const shade = new T.Mesh(
+		new T.PlaneGeometry(width * 3, depth * 3),
+		new T.MeshBasicMaterial({
+			map,
+			opacity: contact,
+			transparent: true,
+			depthWrite: false,
+			toneMapped: false,
+		}),
+	);
+	shade.rotation.x = -Math.PI / 2;
+	shade.position.y = scale * 0.0001;
+	group.add(shade);
+	return group;
+}
+
 // A two-piece casting, with a perimeter gasket, vents, rails and recessed fasteners.
 // Center at origin, removable front facing +Z. Dimensions include the raised rim.
 export function casting(w, h, d, m, { vents = 0 } = {}) {
@@ -213,7 +267,16 @@ export function finishes({ paint, accent, unit = 1 }) {
 	return {
 		paint: enamel(paint),
 		accent: enamel(accent),
-		steel: alloy(0xc4d0d8, 0.37),
+		steel: alloy(0xc4cdd6, 0.32),
+		polished: alloy(0xe1e6ec, 0.18),
+		cast: new T.MeshStandardMaterial({
+			color: 0x8e989f,
+			metalness: 0.78,
+			roughness: 0.64,
+			roughnessMap: powder,
+			bumpMap: powder,
+			bumpScale: unit * 0.0012,
+		}),
 		brass: alloy(0xf2ba6d, 0.34),
 		graphite: alloy(0x475260, 0.49),
 		rubber: new T.MeshStandardMaterial({ color: 0x171b20, roughness: 0.78 }),

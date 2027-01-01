@@ -32,4 +32,8 @@ After choosing the model and evidence, read [background production](references/a
 
 Use domain-correct construction. The physical subject itself is the machine when explaining an object. For nonmechanical topics choose an original working analogy. Never add unrelated gears just for decoration. Treat the model as a precision instrument. Apply the surface finishes and assembly review in references/spatial.md. Use real machined surface variation and finish every exposed connection. Read the fabrication and studio section in references/spatial.md and use the bundled mechanics tools. Build a substantial, layered assembly with visibly coupled moving parts and inspect its drive in close-up. Reject a flat game board, sparse token track or repeated boxes even when behavior passes.
 
+For physical machinery build a complete representative assembly. Follow the precision assembly section of spatial.md for repeated stations, joints, finish and independent part inspection. Include visible Explode all and Reassemble all controls for separable machines.
+
+Apply the editorial presentation pass in references/experience.md. For standalone object studies use a luminous, seamless studio, studioFloor and the layered metal finishes described in spatial.md. Art-direct the whole page with the same care as the model.
+
 Build the offline index.html. Run the checks, inspect desktop and phone renders and correct issues before delivery. Link the HTML directly and report verified behavior, theme sources, what was generated, and remaining uncertainties.

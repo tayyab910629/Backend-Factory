@@ -1,6 +1,7 @@
 import * as T from "three";
 export {
 	contactPatch,
+	studioFloor,
 	casting,
 	milledDrum,
 	finishes,
@@ -13,15 +14,31 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 export function studio(renderer, scene, center, radius) {
 	const pm = new T.PMREMGenerator(renderer),
 		room = new RoomEnvironment();
-	const env = pm.fromScene(room, 0.045);
+	// Broad reflection bands and narrow dark flags define curved metal in motion.
+	const card = new T.PlaneGeometry();
+	function panel(x, y, z, w, h, color, gain) {
+		const material = new T.MeshBasicMaterial({ color, toneMapped: false });
+		material.color.multiplyScalar(gain);
+		const mesh = new T.Mesh(card, material);
+		mesh.position.set(x, y, z);
+		mesh.scale.set(w, h, 1);
+		mesh.lookAt(0, 0, 0);
+		room.add(mesh);
+	}
+	panel(-4, 3, 3, 2.3, 6, 0xfff6e8, 4.2);
+	panel(4, 2, 3, 1.1, 6, 0xe5f3ff, 3.8);
+	panel(0, 2, -5, 8, 1.4, 0xe8f4ff, 5);
+	panel(-1, 0.3, 4, 1.8, 4, 0x141a21, 1);
+	panel(4, 0.1, -1, 1.3, 4, 0x161b21, 1);
+	const env = pm.fromScene(room, 0.025);
 	room.dispose();
 	pm.dispose();
 	scene.environment = env.texture;
-	scene.environmentIntensity = 0.54;
+	scene.environmentIntensity = 0.69;
 	renderer.toneMapping = T.ACESFilmicToneMapping;
 	renderer.toneMappingExposure = 1.05;
 	renderer.shadowMap.enabled = true;
-	renderer.shadowMap.type = T.PCFSoftShadowMap;
+	renderer.shadowMap.type = T.PCFShadowMap;
 	const rig = new T.Group();
 	scene.add(rig);
 	function light(color, power, x, y, z) {
@@ -31,9 +48,11 @@ export function studio(renderer, scene, center, radius) {
 		rig.add(l, l.target);
 		return l;
 	}
-	const key = light(0xffefda, 2.35, -1.6, 2.6, 1.8);
-	light(0xc7e6ff, 1.65, 1.5, 1.4, -2);
+	const key = light(0xfff1df, 2.05, -1.6, 2.6, 1.8);
+	light(0xd2e8ff, 1.45, 1.5, 1.4, -2);
 	key.castShadow = true;
+	key.shadow.radius = 3;
+	key.shadow.intensity = 0.8;
 	key.shadow.mapSize.set(2048, 2048);
 	const r = radius * 1.1;
 	Object.assign(key.shadow.camera, {
@@ -103,6 +122,154 @@ export function socketBolt(radius, material) {
 	bolt.add(head, washer, socket);
 	bolt.scale.setScalar(radius);
 	return bolt;
+}
+
+// A bored, turned flange. The raised face is relieved around each washer.
+export function flange(outer, bore, depth, count, body, steel) {
+	if (
+		!(
+			outer > bore &&
+			bore > 0 &&
+			depth > 0 &&
+			Number.isInteger(count) &&
+			count >= 2 &&
+			[outer, bore, depth].every(Number.isFinite)
+		)
+	)
+		throw RangeError("Invalid flange dimensions");
+	const group = new T.Group(),
+		w = outer - bore,
+		pitch = bore + w * 0.58;
+	const r = Math.min(w * 0.22, pitch * Math.sin(Math.PI / count) * 0.65);
+	const recess = Math.min(depth * 0.15, r * 0.14),
+		face = depth - recess;
+	const edge = Math.min(w * 0.04, depth * 0.07);
+	const profile = [
+		[bore, edge],
+		[bore + edge, 0],
+		[outer - edge, 0],
+		[outer, edge],
+		[outer, face - edge],
+		[outer - edge, face],
+		[bore + w * 0.25, face],
+		[bore + w * 0.25, depth + edge],
+		[bore + w * 0.25 - edge, depth + 2 * edge],
+		[bore + edge, depth + 2 * edge],
+		[bore, depth + edge],
+		[bore, edge],
+	];
+	const hub = new T.Mesh(
+		new T.LatheGeometry(
+			profile.map((p) => new T.Vector2(...p)),
+			80,
+		),
+		body,
+	);
+	hub.rotation.x = Math.PI / 2;
+	const rim = new T.Shape();
+	rim.absarc(0, 0, outer - edge, 0, Math.PI * 2, false);
+	function hole(x, y, radius) {
+		const h = new T.Path();
+		h.absarc(x, y, radius, 0, Math.PI * 2, true);
+		rim.holes.push(h);
+	}
+	hole(0, 0, bore + w * 0.25);
+	const bolt = socketBolt(r, steel);
+	for (let i = 0; i < count; i++) {
+		const angle = (i * 2 * Math.PI) / count,
+			x = pitch * Math.cos(angle),
+			y = pitch * Math.sin(angle);
+		hole(x, y, r * 1.22);
+		const b = bolt.clone();
+		b.position.set(x, y, face);
+		group.add(b);
+	}
+	const cap = new T.Mesh(
+		new T.ExtrudeGeometry(rim, {
+			depth: recess,
+			curveSegments: 40,
+			bevelEnabled: false,
+		}),
+		body,
+	);
+	cap.position.z = face;
+	hub.castShadow =
+		cap.castShadow =
+		hub.receiveShadow =
+		cap.receiveShadow =
+			true;
+	group.add(hub, cap);
+	return group;
+}
+
+// Absolute offsets keep joint animation independent of inspection travel.
+export function assembly(root) {
+	const parts = new Map();
+	function find(id) {
+		if (!parts.has(id)) throw RangeError("Unknown part");
+		return parts.get(id);
+	}
+	function aim(p, on, delay) {
+		p.on = on;
+		p.from = p.t;
+		p.time = -delay;
+	}
+	return {
+		part(id, offset) {
+			if (
+				parts.has(id) ||
+				offset.length !== 3 ||
+				!offset.every(Number.isFinite) ||
+				!offset.some(Boolean)
+			)
+				throw RangeError("Invalid mount");
+			const mount = new T.Group();
+			mount.name = id;
+			root.add(mount);
+			parts.set(id, {
+				mount,
+				offset: new T.Vector3(...offset),
+				t: 0,
+				from: 0,
+				time: 0,
+				on: false,
+			});
+			return mount;
+		},
+		selected(id) {
+			return find(id).on;
+		},
+		get active() {
+			return [...parts.values()].some((p) => p.on || p.t > 0);
+		},
+		get full() {
+			return parts.size > 0 && [...parts.values()].every((p) => p.on);
+		},
+		toggle(id) {
+			const p = find(id);
+			aim(p, !p.on, 0);
+		},
+		all(on) {
+			const order = [...parts.values()];
+			if (!on) order.reverse();
+			order.forEach((p, i) =>
+				aim(p, !!on, i * Math.min(0.085, 0.45 / order.length)),
+			);
+		},
+		update(dt) {
+			if (!Number.isFinite(dt) || dt < 0)
+				throw RangeError("Invalid frame time");
+			for (const p of parts.values()) {
+				const end = Number(p.on);
+				if (p.t === end) continue;
+				p.time += dt;
+				const u = T.MathUtils.clamp(p.time / 0.62, 0, 1);
+				p.t =
+					u === 1 ? end : T.MathUtils.lerp(p.from, end, u * u * (3 - 2 * u));
+				p.mount.position.copy(p.offset).multiplyScalar(p.t);
+			}
+		},
+	};
 }
 
 export function fitHubs(drive, depth, metal, trim) {

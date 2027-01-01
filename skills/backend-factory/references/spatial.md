@@ -61,6 +61,27 @@ Use the following helpers from backend-factory/mechanics to bring the outer surf
 - contactPatch(width,depth,opacity) returns a soft elliptical occlusion plane facing +Y. Position it just above the receiving plane, centered under each mount and under the base, extending beyond the contact footprint. Use dark seals at joints. Avoid bright gaps and any suggestion of floating. Render a real matte bench or continuous surface to the viewport edges beneath the machine. Avoid a second floating rectangular slab. Use the generated backdrop only in the distance. Match the horizon, darken the background if distracting and keep the key light raking across surfaces. Enable shadow casting and receiving on supports and bench.
 - Review the opening pose at normal zoom. Are there distinct materials on the main housing, a convincingly grounded chassis, detailed supporting structure, a legible drive, layered working faces and a path to the result? Check the actuator actually operates the load. Where only a plain primitive, isolated gauge or flat disc is visible, refine the construction. Avoid dense text on moving objects and heavy condensed text on the surrounding page.
 
+## Product photography
+
+For standalone objects use studio with the actual center and bounding radius. Import studioFloor from backend-factory/mechanics. Add `const floor = studioFloor(width, depth)` to the scene at the center of the assembled support footprint, Y at its lowest contact. Dimensions are the base span along X and Z. This transparent receiver replaces the opaque bench and central contactPatch above. Use a luminous seamless backdrop behind it. For an open frame use smaller contacts at the feet. Do not stack dark shadows. Reposition or fade the contact shade (floor.children[1].material.opacity) when its support moves away. Keep the floor out of fit calculations.
+
+Use m.cast on textured structural faces, m.steel for satin machined surfaces and m.polished on narrow turned lips, bearing journals and chamfers. Place a real bevel between faces to catch moving highlights. Pair a bright machined edge with a darker inset or gasket. Keep a few large uninterrupted metal surfaces. Use graphite for contrast and restrained enamel as the focal color. Avoid flat gray primitives and bright white clipping. Check that a curved shaft reflects both a bright strip and dark surroundings, the floor shadow fades softly, and the back of the assembly stays readable at a second angle.
+
+## Precision assembly
+
+Design the opening silhouette, transmission and close-up together. Lay out mating axes, station spacing, clearances and a common phase first. Derive repeated stations and their individual timing from those dimensions. Trace the load through a supported input, working members and output. Give secondary drives real connections and ratios. Expose the interior by cutting away the near shell while retaining far walls, webs and section thickness.
+
+At normal zoom show a distinct cover, structural body and foundation where appropriate. In close-up finish the connections on both sides. Add machined seats, shoulder steps, fillets, seals, washers, recesses, ribbing and fasteners where each has a job. Differentiate satin cast metal, turned highlights, dark elastomer and enamel. Check the backs and hidden mating surfaces in the separated pose. Keep fine details attached to their owning part. Share geometry and materials for repeats.
+
+For a separable machine, provide a named, keyboard-operable parts list with individual reversible toggles and a prominent **Explode all** that works even after individual selections. Provide **Reassemble all** from every partial or full state. Separate every major family along meaningful extraction axes with staggered, eased travel. Leave clear space between projected silhouettes. Fit the camera to both poses with margin, preserve orbit, freeze the drive during inspection and restore the prior run state on return. Explain the selected part's function. Keep controls accessible on narrow screens.
+
+From backend-factory/mechanics import these generic tools as appropriate.
+
+- `flange(outerRadius,boreRadius,depth,boltCount,bodyMetal,fastenerMetal)` creates a stepped hollow mounting ring, axis +Z, rear at zero, with recessed bolt seats. Match its bore to the shaft.
+- `const rack=assembly(root)`. Create a dedicated mount for each part via `const mount=rack.part(id,[dx,dy,dz])`, then mount.add(yourGroup). Offsets are in root space. Put rest poses and drive animation on children. Use rack.toggle(id), rack.all(true) and rack.all(false). Call rack.update(elapsedSecondsSinceLastFrame) every frame even when paused. rack.active includes return travel, rack.selected(id) gives the target state and rack.full means all targets selected. Register outside parts first for reverse assembly order.
+
+In check.mjs click one part, add another, explode all from partial, then reassemble. Assert real world displacements and exact return at the same phase. Check interruptions, paused state and resumed motion. Inspect exploded desktop and mobile captures and a close-up of an exposed joint. Correct overlaps, clipped extremes and detached hardware.
+
 ## Verification
 
 Capture machine-detail from a second angle at working load. Inspect the opening, detail and mid-stroke images for disconnected parts, intersecting linkages, blown highlights, floating bolts, cropped geometry and empty space. Compare the actual moving geometry across two times. Refine and rerun before delivery if the mechanism reads as a schematic or the payload jumps.
