@@ -193,9 +193,9 @@ export async function runAgent({
 			"Visually reviewing " + current.frames.length + " rendered sequences…",
 		);
 		const response = await generate(
-			pass === 2
+			pass === reviewBudget - 1
 				? review +
-						"\nFinal art direction pass. Improve 3D scene framing, setting, material contrast and physical contact without changing source facts. Preserve the object format."
+						"\nFinal art direction pass. Resolve repeated headings via step-indexed concise display titles. Prefer vivid specific nouns based on each step. Show human selections via pose touch for user actions. Differentiate alternatives with their actual outcomes. Give settings physical depth, richer backgrounds and distinctive lighting. Preserve the object format."
 				: review,
 			JSON.stringify({
 				steps: brief,

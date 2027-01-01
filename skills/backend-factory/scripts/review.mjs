@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 // Inspect geometry independently of text, paint, IDs and SVG metadata.
 export function review(guide) {
+	const headings = new Map();
 	const issues = [],
 		seen = new Set();
 	let count = 0,
@@ -28,6 +29,8 @@ export function review(guide) {
 						"base64",
 					).toString(),
 				);
+				const heading = scenes[0]?.display?.title?.trim().toLowerCase();
+				if (heading) headings.set(heading, (headings.get(heading) ?? 0) + 1);
 				for (const scene of scenes)
 					animatedGroups +=
 						scene.objects.filter((o) => o.move).length + (scene.actor ? 4 : 0);
@@ -70,6 +73,15 @@ export function review(guide) {
 		issues.push(
 			"Most steps reuse a small set of drawings. Revisit the storyboard.",
 		);
+	for (const [heading, amount] of headings)
+		if (amount >= 3 && amount > count / 2)
+			issues.push(
+				"The display heading '" +
+					heading +
+					"' repeats in " +
+					amount +
+					" steps. Give each a unique, descriptive heading derived from its step.",
+			);
 	const suggestions = [];
 	if (experiments < guide.chapters.length)
 		suggestions.push(

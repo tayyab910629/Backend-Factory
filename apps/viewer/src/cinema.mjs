@@ -122,6 +122,7 @@ function newScene(spec, environment) {
 	const sky = texture(16, 512, (g, w, h) => {
 		const fill = g.createLinearGradient(0, 0, 0, h);
 		fill.addColorStop(0, spec.sky);
+		fill.addColorStop(0.64, spec.horizon);
 		fill.addColorStop(1, spec.horizon);
 		g.fillStyle = fill;
 		g.fillRect(0, 0, w, h);
@@ -152,7 +153,7 @@ function newScene(spec, environment) {
 	stone.wrapS = stone.wrapT = T.RepeatWrapping;
 	stone.repeat.set(20, 20);
 	stone.anisotropy = 4;
-	world.fog = new T.Fog(spec.horizon, 1240, 1980);
+	world.fog = new T.Fog(spec.horizon, 1190, 1880);
 	const floor = box(
 		world,
 		0,
