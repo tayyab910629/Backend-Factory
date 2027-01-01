@@ -1,0 +1,136 @@
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
+import assert from "node:assert/strict";
+const [folder, repo] = process.argv.slice(2);
+assert(folder && repo, "Usage: node experience.mjs <draft-folder> <checkout>");
+const dir = path.resolve(folder),
+	root = fs.realpathSync(repo);
+const read = (name) => fs.readFileSync(path.join(dir, name), "utf8");
+const dependency = (name) => {
+	for (const req of [
+		createRequire(path.join(dir, "app.js")),
+		createRequire(import.meta.url),
+	]) {
+		try {
+			return req.resolve(name);
+		} catch {}
+	}
+	throw Error("Install " + name + " in the isolated draft directory");
+};
+const { build } = createRequire(import.meta.url)(dependency("esbuild"));
+const { chromium } = createRequire(import.meta.url)(dependency("playwright"));
+const three = path.resolve(dependency("three"), "../../..");
+const sources = JSON.parse(read("sources.json"));
+assert(Array.isArray(sources) && sources.length, "Missing source references");
+for (const row of sources) {
+	assert(
+		!path.isAbsolute(row.file) &&
+			!row.file.split(/[\\/]/).some((p) => p.startsWith(".")),
+		"Use relative source paths",
+	);
+	const real = fs.realpathSync(path.resolve(root, row.file));
+	assert(real.startsWith(root + path.sep), "Source outside checkout");
+	const lines = fs.readFileSync(real, "utf8").split(/\r?\n/);
+	assert(
+		Number.isInteger(row.line) &&
+			row.anchor?.trim() &&
+			lines[row.line - 1]?.includes(row.anchor),
+		"Stale source " + row.file + "#" + row.line,
+	);
+}
+const page = read("page.html");
+assert.equal(
+	page.split("/*bundle*/").length,
+	2,
+	"Need one inline script with /*bundle*/",
+);
+const result = await build({
+	entryPoints: [path.join(dir, "app.js")],
+	bundle: true,
+	write: false,
+	minify: true,
+	format: "iife",
+	nodePaths: [three],
+	legalComments: "inline",
+});
+const license = fs.readFileSync(
+	path.resolve(dependency("three"), "../../LICENSE"),
+	"utf8",
+);
+const file = path.join(dir, "index.html");
+fs.writeFileSync(
+	file,
+	page.replace(
+		"/*bundle*/",
+		() =>
+			"/*! " +
+			license +
+			" */\n" +
+			result.outputFiles[0].text.replace(/<\/script/gi, "<\\/script"),
+	),
+);
+const browser = await chromium.launch({
+	headless: true,
+	args: ["--enable-unsafe-swiftshader"],
+	...(process.env.BF_CHANNEL ? { channel: process.env.BF_CHANNEL } : {}),
+});
+try {
+	const errors = [];
+	for (const [name, width, height] of [
+		["desktop", 1440, 960],
+		["phone", 390, 844],
+	]) {
+		const p = await browser.newPage({
+			viewport: { width, height },
+			offline: true,
+		});
+		p.on("pageerror", (err) => errors.push(err.message));
+		p.on("request", (r) => {
+			if (
+				![pathToFileURL(file).href].includes(r.url()) &&
+				!/^(data|blob):/.test(r.url())
+			)
+				errors.push("External resource " + r.url().split("?")[0]);
+		});
+		await p.goto(pathToFileURL(file).href);
+		const capture = async (label) => {
+			await p.waitForTimeout(450);
+			const ok = await p.evaluate(
+				() =>
+					document.documentElement.scrollWidth <= innerWidth + 1 &&
+					Array.from(document.querySelectorAll("canvas")).some(
+						(c) => c.clientWidth > 100 && c.clientHeight > 100,
+					),
+			);
+			if (!ok) errors.push(label + " overflow or missing canvas");
+			await p.screenshot({
+				path: path.join(dir, label + ".png"),
+				fullPage: true,
+			});
+		};
+		await capture(name);
+		if (fs.existsSync(path.join(dir, "check.mjs"))) {
+			const check = await import(pathToFileURL(path.join(dir, "check.mjs")));
+			await check.default(
+				p,
+				async (label) => {
+					assert(/^[\w-]+$/.test(label));
+					await capture(name + "-" + label);
+				},
+				name,
+			);
+		}
+		await p.close();
+	}
+	assert.deepEqual(errors, []);
+	console.log(
+		"Offline checks passed",
+		file,
+		sources.length,
+		"verified anchors",
+	);
+} finally {
+	await browser.close();
+}

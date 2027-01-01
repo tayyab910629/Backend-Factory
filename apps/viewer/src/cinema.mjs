@@ -1,3 +1,4 @@
+import { transit } from "./transit.mjs";
 import { selector } from "./decision.mjs";
 import { furnish } from "./workspace.mjs";
 import { makeDesk, accessory } from "./desk.mjs";
@@ -349,10 +350,14 @@ function newScene(spec, environment) {
 			);
 			if (spec.outcome)
 				motion.push((t) => {
-					const positive = spec.outcome.kind === "confirmed";
-					const reaction =
-						phase(t, 0.26, 0.58) *
-						(spec.outcome.kind === "retry" ? 1 - phase(t, 0.56, 0.78) : 1);
+					const resolved = spec.retryResult && t >= 0.78;
+					const positive =
+						(resolved ? spec.retryResult.kind : spec.outcome.kind) ===
+						"confirmed";
+					const reaction = resolved
+						? phase(t, 0.82, 0.94)
+						: phase(t, 0.26, 0.58) *
+							(spec.outcome.kind === "retry" ? 1 - phase(t, 0.56, 0.78) : 1);
 					lips.forEach(
 						(m, i) =>
 							(m.visible = i === (reaction > 0.36 ? (positive ? 1 : 2) : 0)),
@@ -577,6 +582,22 @@ function newScene(spec, environment) {
 			texture,
 			T,
 			group,
+			contact,
+		});
+	if (spec.transit)
+		transit({
+			spec,
+			world,
+			box,
+			group,
+			cylinder,
+			mat,
+			inscription,
+			motion,
+			phase,
+			dark,
+			alloy,
+			T,
 			contact,
 		});
 	if (spec.decision)

@@ -1,12 +1,45 @@
 # BackendFactory
 
-**Ask how a feature works. Get an illustrated guide that points back to the code.**
+**Ask your codebase a question. Explore the answer in 3D.**
 
-BackendFactory turns a repository into interactive documentation you can open offline, put in a README or share with a new teammate. Use your coding agent for custom illustrations, or generate a source guide locally with Node.js.
+[BackendFactory](skills/backend-factory/SKILL.md) is a skill for Codex and Claude Code. Your coding agent follows a feature through the repository, borrows the app’s design language, and writes a custom interactive Three.js guide. Open the resulting `index.html` offline. The controls and animation run in your browser.
 
-<p align="center"><img src="examples/visual-guide/cache.svg" width="620" alt="A cold products request visits the catalogue before the cache can serve the next request"></p>
+## Install once
 
-## Ask directly in the viewer
+Choose your assistant. From a local checkout of BackendFactory, run one of these commands.
+
+```sh
+# Codex
+npx skills add . --skill backend-factory -g -a codex
+
+# Claude Code
+npx skills add . --skill backend-factory -g -a claude-code
+```
+
+For installation from GitHub, replace `.` with `tayyab910629/Backend-Factory`. That installs the version available on GitHub.
+
+## Ask in your own project
+
+Start a fresh agent session in the repository you want to understand. In Codex, try
+
+```text
+$backend-factory How does sign-in work here? Show me what happens when the session expires.
+```
+
+In Claude Code, use `/backend-factory` followed by your question. Ask a follow-up to change the illustration or explore a different feature.
+
+- **Trace the feature.** The agent reads relevant UI, handlers, business rules and tests across languages. Each source citation points to a file and line you can inspect.
+- **Try a different outcome.** Change a condition from the code and watch what changes on screen. The illustration models possible paths. Only recorded traces can establish what ran.
+- **Use your product’s theme.** The agent checks the actual screen and style tokens. A neutral theme covers projects without UI styles.
+- **Take the guide with you.** The agent bundles the page, checks source anchors and tests interactions offline at desktop and phone sizes. Review the result before sharing, as filenames and internal behavior may be sensitive.
+
+Generation uses your assistant’s normal permissions and usage allowance. No separate provider key or BackendFactory server is needed. The build helper uses Node 24, Three.js, esbuild, Playwright and Chrome or Chromium. The agent can install missing build packages in its draft directory. Viewing the finished 3D page requires a WebGL-capable browser.
+
+## Optional developer tools
+
+The separate CLI supports local code maps, a provider panel and live tracing. For GitHub-friendly SVG and Markdown, explicitly ask the skill for an illustrated Markdown guide.
+
+### Ask directly in the viewer
 
 Build this checkout with Node 24, `npm ci` and `npm run build`. In the JavaScript or TypeScript repository you want to explore, run the built CLI.
 
@@ -27,26 +60,7 @@ The prompt includes your question, ranked method names, relative filenames, line
 
 Large local models can take several minutes. Scenes illustrate the code and may simplify or miss branches. Without `--ai`, the built-in provider panel and its endpoints stay disabled.
 
-## Make a guide with your coding agent
-
-From the project you want to explain, install the [BackendFactory skill](skills/backend-factory/SKILL.md) with the skills CLI.
-
-```sh
-npx skills add tayyab910629/Backend-Factory --skill backend-factory
-```
-
-Choose your agent and start a new session in that project. For a local checkout, replace `tayyab910629/Backend-Factory` with the path to the checkout.
-
-**In Codex**, try this prompt.
-
-```text
-$backend-factory Explain how a user signs in here. Draw the successful path and
-the expired-session path. Give me interactive HTML and Markdown with file references.
-```
-
-For Claude Code, invoke `/backend-factory` with the same request. The agent reads the relevant implementation in your language, writes explanations and draws SVG scenes. The included renderer checks that each source anchor occurs once and resolves its line number. Review the interpretation and artwork before sharing. Your agent's normal access settings and costs apply. The renderer needs Node 24 and no extra API key.
-
-## Generate locally without an agent
+### Generate locally without an agent
 
 Build this checkout once with `npm ci` and `npm run build`. From any JavaScript or TypeScript project, run either command.
 

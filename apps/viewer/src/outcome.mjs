@@ -1,5 +1,34 @@
-// Read-only outcomes never trigger a press. A retry transitions only to pending.
-export function outcomePage({ c, rect, text, action, t, phase, outcome }) {
+// A terminal result is shown only when the plan identifies both outcome sources.
+export function outcomePage({
+	c,
+	rect,
+	text,
+	action,
+	t,
+	phase,
+	outcome,
+	result,
+}) {
+	if (result && t >= 0.78) {
+		const progress = phase(t, 0.78, 0.99);
+		return outcomePage({
+			c,
+			rect,
+			text,
+			action,
+			t: 0.1 + 0.9 * progress,
+			phase,
+			outcome: {
+				kind: result.kind,
+				title: result.title,
+				context:
+					result.kind === "confirmed"
+						? "Retry confirmed"
+						: "Retry unsuccessful",
+				afterRetry: true,
+			},
+		});
+	}
 	const retry = outcome.kind === "retry",
 		ok = outcome.kind === "confirmed",
 		pending = retry && t >= 0.57;
@@ -9,7 +38,20 @@ export function outcomePage({ c, rect, text, action, t, phase, outcome }) {
 		muted = "#475d71";
 	const appear = retry ? 1 : phase(t, 0.08, 0.32);
 	rect(0, 96, 680, 1220, 0, "#f3f7fc");
-	text(retry ? "Try again" : ok ? "Confirmation" : "Update", 176, 44, muted);
+	text(
+		outcome.afterRetry
+			? "Retry result"
+			: pending
+				? "Request sent"
+				: retry
+					? "Try again"
+					: ok
+						? "Confirmation"
+						: "Update",
+		176,
+		44,
+		muted,
+	);
 	c.save();
 	c.translate(0, 55 * (1 - appear));
 	rect(38, 260, 604, retry ? 597 : 794, 46, "#d9e3ec");
@@ -41,7 +83,12 @@ export function outcomePage({ c, rect, text, action, t, phase, outcome }) {
 	c.stroke();
 	c.restore();
 	c.globalAlpha = appear;
-	const message = pending ? "Retrying…" : outcome.title;
+	const checking = result && t > 0.65;
+	const message = pending
+		? checking
+			? result.processing
+			: "Retrying…"
+		: outcome.title;
 	const lines = message.length > 16 ? message.split(" ") : [];
 	let split = 0;
 	for (let i = 1; i < lines.length; i++)
@@ -65,13 +112,18 @@ export function outcomePage({ c, rect, text, action, t, phase, outcome }) {
 		rect(x, y, w, h, 38, t > 0.45 && t < 0.56 ? "#0b387c" : "#183863");
 		rect(x + 44, y + 42, 64, 64, 32, "#ffffff36");
 		text(
-			pending ? "Sending…" : outcome.action,
+			pending ? (result ? "Processing…" : "Sending…") : outcome.action,
 			y + h / 2,
 			58,
 			"white",
 			384,
 			404,
 		);
+	}
+	if (result && pending) {
+		const v = phase(t, 0.57, 0.78);
+		rect(94, 1152, 492, 9, 4, "#dce5f5");
+		rect(94, 1152, 492 * v + 1, 9, 4, "#3655b6");
 	}
 	text("Illustrated status", 1214, 36, muted);
 	rect(226, 1358, 228, 12, 6, ink);

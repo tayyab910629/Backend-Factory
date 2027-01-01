@@ -10,9 +10,10 @@ const base = path.resolve(
 export function agentRuntime() {
 	return require(path.join(base, "scripts/agent.mjs"));
 }
-const section = readFileSync(path.join(base, "SKILL.md"), "utf8")
-	.split("## Built-in storyboard mode")[1]
-	?.split("## Build the guide")[0];
+const section = readFileSync(
+	path.join(base, "references/storyboard.md"),
+	"utf8",
+).split("## Built-in storyboard mode")[1];
 if (!section?.trim())
 	throw Error("Missing BackendFactory storyboard instructions");
 export const [direction, illustration] = section.split(

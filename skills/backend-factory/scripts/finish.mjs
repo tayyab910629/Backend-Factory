@@ -318,7 +318,12 @@ export async function finishGuide(guide, destination, signal) {
 					const frames = [];
 					const seekable = await slider.isVisible();
 					if (!seekable) record.warnings.push("No scrub-compatible animation");
-					for (const t of seekable ? [0, 50, 100] : [100]) {
+					const contact = Number(
+						(await slider.getAttribute("data-contact")) || 50,
+					);
+					for (const t of seekable
+						? [...new Set([0, contact, 50, 100])]
+						: [100]) {
 						if (seekable)
 							await slider.evaluate((el, t) => {
 								el.value = String(t);
@@ -349,7 +354,7 @@ export async function finishGuide(guide, destination, signal) {
 								for (const issue of JSON.parse(issues))
 									record.warnings.push("option " + option + " · " + issue);
 						}
-						if (t === 50) {
+						if (t === contact) {
 							const miss = await img.evaluate(
 								(el) => el.parentElement.querySelector("canvas")?.dataset.miss,
 							);
@@ -357,7 +362,7 @@ export async function finishGuide(guide, destination, signal) {
 								record.contacts.push({
 									name: "reach",
 									option,
-									progress: 0.5,
+									progress: contact / 100,
 									miss: Number(miss),
 								});
 								if (Number(miss) > 1)

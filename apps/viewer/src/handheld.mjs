@@ -123,7 +123,16 @@ export function handheld({
 		rect(546, 45, 34, 15, 4, "#e3effb");
 		rect(599, 47, 4, 11, 2, dark);
 		if (outcome) {
-			outcomePage({ c, rect, text, action, t, phase, outcome });
+			outcomePage({
+				c,
+				rect,
+				text,
+				action,
+				t,
+				phase,
+				outcome,
+				result: scene.retryResult,
+			});
 			c.restore();
 			return;
 		}
@@ -266,6 +275,12 @@ export function handheld({
 		tap(finger.localToWorld(vec(-35, -10, 0)));
 		head.rotation.y = -0.14;
 		head.rotation.x = 0.32 + 0.05 * reach;
+		if (scene.retryResult) {
+			const response = phase(t, 0.82, 0.95);
+			head.rotation.x +=
+				response * (scene.retryResult.kind === "confirmed" ? -0.14 : 0.12);
+			head.rotation.y -= 0.18 * response;
+		}
 		if (passive) {
 			const react = phase(t, 0.28, 0.66);
 			head.rotation.x += react * (outcome.kind === "confirmed" ? -0.15 : 0.14);

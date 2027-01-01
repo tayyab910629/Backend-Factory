@@ -30,6 +30,7 @@ figure:fullscreen>div:not(.tools){width:min(820px,100%)}
 .seek span{color:#e4f3ed;min-width:32px;text-align:right}
 figure img{max-height:49vh}
 @media print{.seek{display:none}}
+.routePicker{display:block;width:100%;color:#f5fbff;background:#1d4154;border:1px solid #547180;padding:6px;font:600 15px system-ui;margin-bottom:7px;border-radius:5px} .control code{overflow-wrap:anywhere;color:#acebdd}
 </style></head>
 <body><header><i>BF</i><strong>BackendFactory</strong><small>VISUAL DOCUMENTATION &nbsp; / &nbsp; SOURCE ONLY</small></header>
 <div class="layout"><nav><small>CONTENTS</small><input type="search" placeholder="Search this guide" aria-label="Search chapters and files">@@nav@@<p id="empty" hidden>No matches</p></nav>
@@ -63,7 +64,7 @@ const button=(parent,label,action)=>{
 };
 let option=0,sequence=0,switchState;
 const track=document.createElement('div'),range=document.createElement('input'),value=document.createElement('span');
-track.className='seek';range.type='range';range.min='0';range.max='100';range.setAttribute('aria-label','Inspect motion');track.append('Inspect motion',range,value);figure.insertBefore(track,panel);
+track.className='seek';range.type='range';range.min='0';range.max='100';range.step='any';range.setAttribute('aria-label','Inspect motion');track.append('Inspect motion',range,value);figure.insertBefore(track,panel);
 let end=0,run=0,pending=0;
 function sync(t){
  range.value=String(Math.round(t*100));value.textContent=range.value+'%';
@@ -77,6 +78,29 @@ range.oninput=()=>{
  sync(fraction);pending=requestAnimationFrame(()=>paint(fraction));
 };
 let render3d,sceneKey,variants;
+const banks=new WeakMap(),startTime=3400,beat=3000;
+const duration=s=>s?.retryResult?.stages?.length?startTime+s.retryResult.stages.length*beat+2800:6950;
+function follow(scene,t){
+ const path=scene.retryResult?.stages;
+ if(!path?.length){render3d(scene,t);return}
+ const ms=t*duration(scene),q=(ms-startTime)/beat,index=Math.floor(q);
+ const picker=panel.querySelector('select'),output=panel.querySelector('output'),method=panel.querySelector('.method');
+ const stage=path[index];
+ if(picker&&picker.dataset.current!==String(index)){
+ picker.dataset.current=String(index);picker.selectedIndex=Math.min(index+1,path.length+1);
+ output.textContent=stage?.detail??(q<0?scene.retryResult.processing:picker.dataset.result);
+ method.textContent=stage?stage.method+"() · "+stage.source.split('/').pop():"";
+ }
+ if(q<0){render3d(scene,Math.abs(ms-2650)<.001?.5:ms/5300);return}
+ if(!stage){render3d(scene,Math.min(1,.71+.29*(ms-startTime-beat*path.length)/2050));return}
+ if(!banks.has(scene)){
+ const hosted=assets[j].map(uri=>atob(uri.split(',')[1]).match(/<metadata id="cinema">([A-Za-z0-9+/=]+)<\/metadata>/)).filter(Boolean).flatMap(m=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]),c=>c.charCodeAt(0))))).find(s=>s.hosted);
+ banks.set(scene,{hosted,bank:{...scene,framing:"transit",outcome:null,retryResult:null,actor:null,display:null,objects:[],room:"server",camera:[-5,10,570,0,166,8],transit:path}});
+ }
+ const {bank,hosted}=banks.get(scene);
+ if(stage.kind==="hosted"&&hosted)render3d(hosted,q-index);
+ else render3d(bank,q/path.length);
+}
 function paint(fraction){
  if(window.createCinema){
    cancelAnimationFrame(run);cancelAnimationFrame(pending);
@@ -88,10 +112,12 @@ function paint(fraction){
    }
    if(variants){
      try{render3d??=window.createCinema(img)}catch{img.src=key;track.hidden=true;return}
-     const scene=variants[option];track.hidden=still.matches;
-     if(fraction!==undefined||still.matches){render3d(scene,fraction??1);return}
+     const scene=variants[option];range.dataset.contact=String(scene.retryResult?.stages?265000/duration(scene):50);track.hidden=still.matches;
+     if(fraction!==undefined||still.matches){follow(scene,fraction??1);return}
      const start=performance.now();
-     const tick=()=>{const t=Math.min(1,(performance.now()-start)/(scene.hosted?6100:scene.outcome?.kind==="retry"?5100:3600));sync(t);render3d(scene,t);if(t<1)run=requestAnimationFrame(tick)};
+     const tick=()=>{const elapsed=performance.now()-start;
+     const t=scene.retryResult?.stages?Math.min(1,elapsed/duration(scene)):scene.retryResult?Math.min(1,elapsed<2400?elapsed/4800:elapsed<5300?.5+.28*(elapsed-2400)/2900:.78+.22*(elapsed-5300)/1650):Math.min(1,elapsed/(scene.hosted?6100:scene.outcome?.kind==="retry"?5100:3600));
+     sync(t);follow(scene,t);if(t<1)run=requestAnimationFrame(tick)};
      tick();return
    }
  }
@@ -127,7 +153,25 @@ function controls(){
  const title=document.createElement('strong'),row=document.createElement('div'),output=document.createElement('output');
  title.textContent=spec.prompt;output.setAttribute('aria-live','polite');
  panel.append(title,row,output);
- const update=()=>{Array.from(row.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===option)));output.textContent=spec.states[option].detail};
+ let evidence;
+ if(Array.isArray(spec.references)){
+ const disclosure=document.createElement('details'),head=document.createElement('summary');
+ head.textContent="View retry sources";evidence=document.createElement('code');
+ evidence.style.cssText="display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px";
+ disclosure.append(head,evidence);panel.append(disclosure);
+ }
+ const picker=document.createElement("select"),method=document.createElement("code");
+ picker.className="routePicker";method.className="method";picker.setAttribute("aria-label","Inspect request step");picker.hidden=true;
+ panel.insertBefore(picker,output);panel.append(method);
+ const update=()=>{const state=spec.states[option];
+ if(evidence)evidence.textContent=(state.references??[spec.references[0],spec.references[option+1]]).join('\n');
+ if(state.references){
+ const path=state.titles;
+ picker.hidden=false;picker.replaceChildren();picker.dataset.current="";picker.dataset.result=state.detail;
+ ["On the phone",...path.map((s,i)=>(i+1)+" / "+path.length+" · "+s),"Back on the phone"].forEach(s=>picker.add(new Option(s)));
+ picker.onchange=()=>{cancel();const i=picker.selectedIndex-1;const t=i<0?0:i===path.length?1:(startTime+(i+.77)*beat)/duration(variants[option]);sync(t);paint(t)};
+ }
+ Array.from(row.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===option)));output.textContent=spec.states[option].detail};
  switchState=i=>{option=i;update();paint()};
  spec.states.forEach((s,i)=>button(row,s.label,()=>{cancel();switchState(i)}));
  update();panel.hidden=false;
@@ -144,7 +188,7 @@ if(document.fullscreenEnabled){
  function select(i){
  at=i;
  items.forEach((item,k)=>{item.classList.toggle('active',i===k);item.querySelector('button').setAttribute('aria-expanded',String(i===k))});
- controls();paint();img.alt=items[i].querySelector('button').textContent;
+ sceneKey=null;variants=null;controls();paint();img.alt=items[i].querySelector('button').textContent;
  prev.disabled=i===0;next.disabled=i===items.length-1;
  if(!timer)play.textContent=next.disabled?'Replay':'Play';
  }
@@ -158,10 +202,10 @@ if(document.fullscreenEnabled){
  cancel=()=>{clearTimeout(timer);timer=0;play.textContent=next.disabled?"Replay":"Play"};
  function schedule(){
  timer=setTimeout(()=>{
- if(variants?.[0]?.decision&&option===0&&switchState){switchState(1);schedule();return}
+ if((variants?.[0]?.decision||variants?.[0]?.retryResult)&&option+1<variants.length&&switchState){switchState(option+1);schedule();return}
  if(next.disabled){cancel();return}
- select(at+1);if(next.disabled&&!variants?.[0]?.decision)cancel();else schedule();
- },variants?.[option]?.hosted?7200:variants?.[option]?.outcome?.kind==="retry"?6200:4800);
+ select(at+1);if(next.disabled&&!variants?.[0]?.decision&&!variants?.[0]?.retryResult)cancel();else schedule();
+ },variants?.[option]?.retryResult?duration(variants[option])+1850:variants?.[option]?.hosted?7200:variants?.[option]?.outcome?.kind==="retry"?6200:4800);
  }
  schedule();
  };

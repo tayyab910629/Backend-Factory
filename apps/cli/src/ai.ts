@@ -189,6 +189,72 @@ export function evidence(p: Project, q: string) {
 		.slice(0, 12);
 	for (const r of [...controls, ...related])
 		if (!ordered.includes(r)) ordered.push(r);
+	// A controller's retry endpoint can be a sibling of the primary endpoint,
+	// not a callee. Include it only when both delegate to the same local method.
+	if (
+		ordered.some((r) =>
+			r.ui.some((s) => /retry|resubmit|requeue|tryAgain/i.test(s)),
+		)
+	) {
+		const siblings = ranked.filter(
+			(r) =>
+				r.endpoint &&
+				!ordered.includes(r) &&
+				/retry|resubmit|requeue|tryAgain/i.test(r.method) &&
+				ordered.some(
+					(parent) =>
+						parent.endpoint &&
+						parent.file === r.file &&
+						parent.calls.some(
+							(call) =>
+								r.calls.includes(call) &&
+								ordered.some(
+									(m) => m.file === r.file && m.method === call && !m.endpoint,
+								),
+						),
+				),
+		);
+		ordered.push(...siblings.slice(0, 2));
+		// Follow shared operations past the initial ranking cutoff. Resolve local
+		// calls first and skip ambiguous cross-file names.
+		const queue = ordered.filter(
+			(r) => r.endpoint && /retry|resubmit|requeue|tryAgain/i.test(r.method),
+		);
+		const reachable = new Set(queue);
+		for (const parent of queue) {
+			for (const call of [...parent.calls, ...parent.ui]) {
+				const name = call.split(".").at(-1);
+				if (!name || name.length < 7) continue;
+				const matches = ranked.filter((r) => r.method === name && !r.endpoint);
+				const target =
+					matches.find((r) => r.file === parent.file) ??
+					(matches.length === 1 ? matches[0] : undefined);
+				if (target && !reachable.has(target) && queue.length < 100) {
+					reachable.add(target);
+					queue.push(target);
+				}
+			}
+		}
+		if (queue.length) {
+			const weight = (r: (typeof ranked)[number]) =>
+				Number(r.calls.some((c) => targets.has(c.split(".").at(-1)!))) * 10 +
+				Number(
+					/resume|claim|replay|pending|terminal|attach|provider|confirm|dispatch|retry/i.test(
+						r.method,
+					),
+				) *
+					5 +
+				Number(r.hints.length > 0) * 2 +
+				Number(r.score > 0);
+			const more = ranked.filter(
+				(r) =>
+					!ordered.includes(r) &&
+					(reachable.has(r) ||
+						ordered.some((src) => src.ui.includes(r.method))),
+			);
+			ordered.push(...more.sort((a, b) => weight(b) - weight(a)).slice(0, 15));
+		}
+	}
 	return ordered.map(
 		({ file, line, method, endpoint, calls, hints, conditional, ui }, i) => ({
 			id: method + "@" + i,
@@ -198,7 +264,7 @@ export function evidence(p: Project, q: string) {
 			line,
 			method,
 			...(endpoint ? { endpoint: true } : {}),
-			calls: calls.slice(0, 36),
+			calls: calls.slice(0, 64),
 			...(conditional.length ? { conditional: conditional.slice(0, 18) } : {}),
 			...(hints.length ? { writes: hints.slice(0, 24) } : {}),
 		}),

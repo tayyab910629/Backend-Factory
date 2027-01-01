@@ -143,8 +143,11 @@ export function cinemaAsset(variants, step) {
 		Buffer.from(JSON.stringify(data)).toString("base64") +
 		"</metadata>";
 	// Some plans list choices in question order while the program renders the default first.
+	const routes = step.recovery?.routes;
+	if (routes) variants = routes.map(() => variants[0]);
 	const labels = [step.normal, step.other];
 	if (
+		!step.recovery &&
 		step.framing !== "decision" &&
 		variants.length === 2 &&
 		labels[0] !== labels[1] &&
@@ -158,10 +161,22 @@ export function cinemaAsset(variants, step) {
 		variants.length > 1
 			? meta("experiment", {
 					prompt: step.choice,
-					states: [
-						{ label: labels[0], detail: step.detail },
-						{ label: labels[1], detail: step.alternative },
-					],
+					...(step.recovery ? { references: step.recovery.references } : {}),
+					states: routes
+						? routes.map((t) => ({
+								label: t.label,
+								titles: t.stages.map((s) => s.title),
+								detail:
+									step.recovery.explanations[Number(t.outcome === "failed")],
+								references: [...new Set(t.stages.map((s) => s.source))],
+							}))
+						: [
+								{
+									label: labels[0],
+									detail: step.recovery?.explanations[0] ?? step.detail,
+								},
+								{ label: labels[1], detail: step.alternative },
+							],
 				})
 			: "";
 	const svg =
@@ -171,6 +186,7 @@ export function cinemaAsset(variants, step) {
 			"cinema",
 			variants.map(({ body }, index) => {
 				if (!step.framing) return cleanScene(body);
+				if (step.recovery) body = variants[0].body;
 				if (step.framing === "decision") {
 					const scene = cleanScene({
 						...variants[0].body,
@@ -249,6 +265,19 @@ export function cinemaAsset(variants, step) {
 					if (outcome) {
 						const retry = step.framing === "retry";
 						scene.actor.pose = retry ? "touch" : "look";
+						if (retry && step.recovery) {
+							const r = step.recovery;
+							const route = routes?.[index];
+							const result = route ? Number(route.outcome === "failed") : index;
+							scene.retryResult = {
+								...(route ? { stages: route.stages } : {}),
+								kind: result ? "failed" : "confirmed",
+								title: r.titles[result],
+								processing: r.processing,
+								source: r.references[result + 1],
+								via: r.references[0],
+							};
+						}
 						scene.outcome = {
 							kind: step.framing,
 							title: step.heading.slice(0, 30),

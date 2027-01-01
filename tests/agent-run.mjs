@@ -378,6 +378,106 @@ assert.deepEqual(
 assert.ok(outcomes.report.records[2].contacts[0].miss < 0.01);
 assert.ok(outcomes.report.records.every((r) => !r.warnings.length));
 assert.equal(new Set(outcomes.frames).size, 3);
+let retryCalls = 0;
+const deliveryStages = ["Retry", "Arrived", "Returned", "Read result"].map(
+	(title, i) => ({
+		key: String(i),
+		title,
+		source: "op" + (i % 3),
+		kind: ["endpoint", "write", "callback", "return"][i],
+		detail: title + ".",
+	}),
+);
+const retried = await runAgent({
+	rows: ["retryDelivery", "recordDelivered", "recordFailed"].map(
+		(method, i) => ({
+			id: "op" + i,
+			endpoint: i === 0,
+			method,
+			file: "dispatch.ts",
+			line: i + 1,
+		}),
+	),
+	query: "Can a delivery be retried?",
+	provider: "test",
+	model: "test",
+	cinema: true,
+	generate: async () => {
+		if (++retryCalls === 1)
+			return JSON.stringify({
+				summary: "Delivery",
+				steps: [
+					{
+						...plan.steps[0],
+						source: "op0",
+						title: "Try again",
+						heading: "Retry",
+						control: "Try again",
+						setting: "Store",
+						framing: "retry",
+					},
+				],
+				recovery: {
+					via: "op2",
+					confirmedBy: "op1",
+					failedBy: "op2",
+					processing: "Checking delivery",
+					success: "Delivered",
+					failure: "Delivery failed",
+					ifConfirmed: "The parcel arrived.",
+					ifFailed: "The parcel was returned.",
+					stages: deliveryStages,
+					routes: [],
+				},
+			});
+		if (retryCalls === 2)
+			return JSON.stringify({
+				stages: deliveryStages,
+				modes: [
+					{
+						label: "Delivery",
+						shared: ["0"],
+						confirmed: ["1", "3"],
+						failed: ["2", "3"],
+					},
+				],
+			});
+		if (retryCalls === 3)
+			return JSON.stringify({
+				program:
+					'function draw(){return {actor:{},objects:[{kind:"box",at:[0,0,-300]}]}}',
+			});
+		return JSON.stringify({ critique: "ok", edits: [] });
+	},
+});
+assert.equal(retryCalls, 4);
+const retrySvg = Buffer.from(
+	JSON.parse(retried.html.match(/const assets=(.+);/)[1])[0][0].split(",")[1],
+	"base64",
+).toString();
+const endings = JSON.parse(
+	Buffer.from(retrySvg.match(/cinema">([^<]+)/)[1], "base64").toString(),
+);
+assert.deepEqual(
+	endings.map((s) => [
+		s.retryResult.kind,
+		s.retryResult.source,
+		s.retryResult.title,
+	]),
+	[
+		["confirmed", "dispatch.ts:2", "Delivered"],
+		["failed", "dispatch.ts:3", "Delivery failed"],
+	],
+);
+assert.deepEqual(
+	endings.map((e) => e.retryResult.stages.map((s) => s.method)),
+	[
+		["retryDelivery", "recordDelivered", "retryDelivery"],
+		["retryDelivery", "recordFailed", "retryDelivery"],
+	],
+);
+assert.equal(retried.review.passes[0].contacts.length, 2);
+assert.ok(retried.review.passes[0].contacts.every((c) => c.miss < 0.01));
 const program = [
 	"function draw(i,alt){",
 	'const s=alt?"Test":"Start";',
