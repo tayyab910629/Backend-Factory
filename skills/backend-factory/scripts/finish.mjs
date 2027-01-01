@@ -250,6 +250,7 @@ export async function finishGuide(guide, destination, signal) {
 	const browser = await chromium.launch({
 		channel: process.platform === "win32" ? "chrome" : undefined,
 		headless: true,
+		args: ["--enable-unsafe-swiftshader"],
 	});
 	const cancel = () => {
 		void browser.close().catch(() => {});
@@ -328,14 +329,46 @@ export async function finishGuide(guide, destination, signal) {
 								await new Promise((done) =>
 									requestAnimationFrame(() => requestAnimationFrame(done)),
 								);
-								await el.decode();
+								const view = el.parentElement.querySelector("canvas");
+								if (window.createCinema && !view)
+									throw Error("Chromium needs WebGL 2 for visual review");
+								if (!view) await el.decode();
 								const canvas = document.createElement("canvas");
 								canvas.width = 620;
 								canvas.height = 456;
-								canvas.getContext("2d").drawImage(el, 0, 0, 620, 456);
+								canvas.getContext("2d").drawImage(view || el, 0, 0, 620, 456);
 								return canvas.toDataURL();
 							}),
 						);
+						if (t === 50 || t === 100) {
+							const issues = await img.evaluate(
+								(el) =>
+									el.parentElement.querySelector("canvas")?.dataset.issues,
+							);
+							if (issues)
+								for (const issue of JSON.parse(issues))
+									record.warnings.push("option " + option + " · " + issue);
+						}
+						if (t === 50) {
+							const miss = await img.evaluate(
+								(el) => el.parentElement.querySelector("canvas")?.dataset.miss,
+							);
+							if (miss) {
+								record.contacts.push({
+									name: "reach",
+									option,
+									progress: 0.5,
+									miss: Number(miss),
+								});
+								if (Number(miss) > 1)
+									record.warnings.push(
+										"Unreachable target by " +
+											Math.round(Number(miss)) +
+											" units in option " +
+											option,
+									);
+							}
+						}
 					}
 					if (seekable && new Set(frames).size < 2)
 						record.warnings.push("No visible motion in option " + (option + 1));

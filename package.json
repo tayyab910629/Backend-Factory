@@ -34,8 +34,9 @@
 	"scripts": {
 		"notices": "node tests/notices.mjs",
 		"dev": "npm run build && npm run bf -- inspect",
-		"build": "tsc && vite build apps/viewer --outDir ../../dist/ui --emptyOutDir",
+		"build": "tsc && vite build apps/viewer --outDir ../../dist/ui --emptyOutDir && npm run cinema",
 		"bf": "node dist/apps/cli/src/index.js",
+		"cinema": "node apps/viewer/build-cinema.mjs",
 		"typecheck": "tsc --noEmit",
 		"lint": "biome lint apps packages tests",
 		"format": "biome format --write apps packages tests",
@@ -78,6 +79,7 @@
 		"@types/react": "19.3.4",
 		"@types/react-dom": "19.3.0",
 		"@types/three": "0.180.0",
+		"esbuild": "0.28.2",
 		"ioredis": "5.11.1",
 		"pg": "8.23.1",
 		"react": "19.3.1",

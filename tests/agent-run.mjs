@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { runAgent, patch } from "../skills/backend-factory/scripts/agent.mjs";
-import { compile } from "../skills/backend-factory/scripts/program.mjs";
+import { compile, proof } from "../skills/backend-factory/scripts/program.mjs";
 const isolated = await compile(
 	'function draw(){return typeof process+" "+typeof require}',
 	[1],
@@ -30,6 +30,80 @@ const plan = {
 		},
 	],
 };
+const rig = await proof(
+	`function draw(i,alt){
+ const x=alt?410:355,y=alt?240:271;
+ return lens(enamel(x-47,y-64,100,130,18,"url(#frost)")+
+ R(x-3,y-3,6,6,2,"white",'data-target="press"')+
+ actor(x,y,{style:alt?"curl":"wave",scale:alt?1.1:.75}));
+}`,
+	plan,
+	{ title: "Rig", ai: "local", nodes: [{ file: "sample.ts", line: 1 }] },
+);
+assert.equal(rig.frames.length, 2);
+assert.deepEqual(
+	rig.report.records[0].contacts.map((c) => c.miss),
+	[0, 0],
+);
+assert.deepEqual(rig.report.records[0].warnings, []);
+const postures = await compile(
+	'function draw(i){return actor(410,260,{pose:i?"lift":"lower",mood:i?"happy":"sad"})}',
+	[1, 1],
+);
+assert.notEqual(postures[0][0].body, postures[1][0].body);
+for (const [pose] of postures) {
+	assert.ok(!pose.body.includes("data-tip"));
+	assert.ok(pose.motions.length >= 6);
+}
+const film = await proof(
+	`function draw(i,alt){return {
+ actor:{x:-150,pose:alt?"cheer":"touch",target:[12,190,42]},
+ objects:[{at:[55,190,32],size:[100,60,20],color:"#257394"},
+ {kind:"label",text:"</script><script>bad()</script>",at:[60,190,44],size:[70,20,1]}]
+}}`,
+	{ ...plan, cinema: true },
+	{ title: "Animation", ai: "local", nodes: [{ file: "sample.ts", line: 1 }] },
+);
+assert.equal(film.frames.length, 2);
+assert.equal(film.report.records[0].contacts.length, 1);
+assert.ok(film.report.records[0].contacts[0].miss < 0.1);
+assert.deepEqual(film.report.issuesFromBrowser, []);
+assert.deepEqual(film.report.records[0].warnings, []);
+assert.ok(!film.html.includes("<script>bad()"));
+assert.ok(film.html.includes("three.js authors"));
+const detached = await proof(
+	`function draw(){return {actor:{x:-150,pose:"touch",target:[12,190,42]},
+ objects:[{at:[55,190,-70],size:[100,60,20],color:"#257394"}]}}`,
+	{ ...plan, cinema: true },
+	{
+		title: "Detached target",
+		ai: "test",
+		nodes: [{ file: "sample.ts", line: 1 }],
+	},
+);
+assert.ok(detached.report.records[0].contacts.every((c) => c.miss < 0.1));
+assert.ok(
+	detached.report.records[0].warnings.some((w) =>
+		w.includes("No surface at touch"),
+	),
+);
+// Even contradictory freehand coordinates must not move a mounted touch off its pad.
+const mounted = await proof(
+	`function draw(i,alt){return {actor:{x:alt?-123:-170,pose:"touch",target:[980,-600,3]},
+ display:{title:"Choose access",action:alt?"Cancel":"Request access",result:"Registered",accent:alt?"#283244":"#e9d382"},
+ objects:[{at:[70,130,55],size:[80,90,25],color:"#23578b"}]}}`,
+	{ ...plan, cinema: true },
+	{
+		title: "Mounted controls",
+		ai: "test",
+		nodes: [{ file: "sample.ts", line: 1 }],
+	},
+);
+assert.equal(mounted.report.records[0].contacts.length, 2);
+assert.ok(mounted.report.records[0].contacts.every((c) => c.miss < 0.01));
+assert.deepEqual(mounted.report.records[0].warnings, []);
+assert.deepEqual(mounted.report.issuesFromBrowser, []);
+assert.notEqual(mounted.frames[0], mounted.frames[1]);
 const program = [
 	"function draw(i,alt){",
 	'const s=alt?"Test":"Start";',

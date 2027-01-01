@@ -21,6 +21,19 @@ export function review(guide) {
 			}
 			const art = Buffer.from(step.image.split(",")[1], "base64").toString();
 			if (art.includes('<metadata id="experiment">')) experiments++;
+			if (art.includes('<metadata id="cinema">')) {
+				const scenes = JSON.parse(
+					Buffer.from(
+						art.match(/<metadata id="cinema">([^<]+)/)[1],
+						"base64",
+					).toString(),
+				);
+				for (const scene of scenes)
+					animatedGroups +=
+						scene.objects.filter((o) => o.move).length + (scene.actor ? 4 : 0);
+				seen.add(JSON.stringify(scenes[0]));
+				continue;
+			}
 			animatedGroups += (art.match(/@keyframes\s/g) || []).length;
 			const body = art.replace(
 				/<(defs|text|title|style)\b[^>]*>[\s\S]*?<\/\1>/gi,

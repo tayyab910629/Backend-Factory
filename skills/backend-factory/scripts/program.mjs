@@ -3,6 +3,8 @@ import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fragment, colors } from "./vector.mjs";
+import { cinemaAsset } from "./cinema.mjs";
+import { studio } from "./portrait.mjs";
 import { finishGuide } from "./finish.mjs";
 
 // Only expose pure drawing functions. The guest has no host callbacks.
@@ -137,7 +139,9 @@ const env =
 	kit +
 	"\nconst {R,C,E,P,L,G,T,A,slab,motions,pivot}=(" +
 	library.toString() +
-	")();\n";
+	")();\nconst {actor,enamel,lens,shadow}=(" +
+	studio.toString() +
+	")({A,C,E,G,L,P,R});\n";
 export async function compile(program, counts) {
 	if (typeof program !== "string" || program.length > 80000)
 		throw Error("Invalid program size");
@@ -193,6 +197,7 @@ const number = (v = 0, max = 2000) => {
 	return +v.toFixed(3);
 };
 function asset(variants, step) {
+	if (typeof variants[0].body === "object") return cinemaAsset(variants, step);
 	let css = "",
 		serial = 0;
 	const body = variants
@@ -283,6 +288,8 @@ export async function proof(program, plan, journey, signal) {
 		step.choice && step.normal && step.other && step.alternative ? 2 : 1,
 	);
 	const scenes = await compile(program, counts);
+	if (plan.cinema && scenes.some((row) => row.some((v) => !v.body?.objects)))
+		throw Error("Return 3D data objects with objects arrays in every scene");
 	const steps = plan.steps.map((step, i) => ({
 		title: step.title,
 		detail: step.detail,

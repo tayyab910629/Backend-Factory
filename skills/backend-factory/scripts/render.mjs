@@ -224,7 +224,30 @@ export function buildGuide(guide) {
 		);
 	});
 	const assets = chapters.map((ch) => ch.steps.map((_, i) => fig(ch, i)));
-	const shell = fs.readFileSync(new URL("guide.html", import.meta.url), "utf8");
+	let shell = fs.readFileSync(new URL("guide.html", import.meta.url), "utf8");
+	if (
+		chapters.some((c) =>
+			c.steps.some(
+				(s) =>
+					s.image &&
+					Buffer.from(s.image.split(",")[1], "base64")
+						.toString()
+						.includes('<metadata id="cinema">'),
+			),
+		)
+	) {
+		const js = fs.readFileSync(
+			new URL("../../../dist/ui/cinema.js", import.meta.url),
+			"utf8",
+		);
+		shell = shell.replace(
+			"<script>",
+			() =>
+				"<script>" +
+				js.replace(/<\/script/gi, "<\\/script") +
+				"<\/script><script>",
+		);
+	}
 	const data = {
 		project: esc(project),
 		summary: esc(summary),
@@ -239,9 +262,9 @@ export function buildGuide(guide) {
 	files.set("README.md", text.join("\n"));
 	return files;
 }
-export function render(guide,out){
-	const folder=path.resolve(out);
-	const files=buildGuide(guide);
+export function render(guide, out) {
+	const folder = path.resolve(out);
+	const files = buildGuide(guide);
 	if (fs.existsSync(folder))
 		throw Error("Output already exists. Choose a new folder.");
 	fs.mkdirSync(folder, { recursive: true });

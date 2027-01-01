@@ -553,6 +553,7 @@ export async function answer(
 	if (input.agent) {
 		try {
 			const result = await agentRuntime().runAgent({
+				cinema: true,
 				rows,
 				query: input.query,
 				provider,

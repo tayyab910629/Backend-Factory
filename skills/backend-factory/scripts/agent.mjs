@@ -48,6 +48,7 @@ export async function runAgent({
 	generate,
 	progress = () => {},
 	signal,
+	cinema = false,
 }) {
 	const planSchema = object({
 		summary: str,
@@ -123,7 +124,8 @@ export async function runAgent({
 	};
 	const brief = steps.map(({ source, ...rest }, i) => ({ index: i, ...rest }));
 	const artSchema = object({ program: str });
-	const render = async (code) => proof(code, plan, journey, signal);
+	const render = async (code) =>
+		proof(code, { ...plan, cinema }, journey, signal);
 	let reviewBudget = 3;
 	let program,
 		first,
@@ -193,7 +195,7 @@ export async function runAgent({
 		const response = await generate(
 			pass === 2
 				? review +
-						"\nFinal art direction pass. Inspect the current source and frames as a senior character and motion artist. Prioritize major visible improvements, especially natural proportions, a visible expressive face unobstructed by clothing, believable hand shapes and contact at midpoint, coherent shadows and tangible domain-specific detail. Replace primitive strokes and blank surfaces with detailed custom paths and contextual illustrations. Vary composition and physical action across outcomes. Resolve missing targets by marking the actual control. Avoid replacing entire functions. Use exact unique snippets, carefully retain all closing delimiters. Spend the available space on high quality bespoke art in the replacements."
+						"\nFinal art direction pass. Improve 3D scene framing, setting, material contrast and physical contact without changing source facts. Preserve the object format."
 				: review,
 			JSON.stringify({
 				steps: brief,
