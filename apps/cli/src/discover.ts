@@ -442,7 +442,7 @@ export function discover(root = process.cwd(), explain = false): Project {
 								return expr.text;
 							if (
 								ts.isPropertyAccessExpression(expr) &&
-								/^(?:(?:has|is|can|should|allow|show)[A-Z]|provider$|[a-zA-Z]+Url$)/.test(
+								/^(?:(?:has|is|can|should|allow|show)[A-Z]|provider$|(?:[a-zA-Z]+S|s)tatus$|[a-zA-Z]+Url$)/.test(
 									expr.name.text,
 								)
 							)
@@ -461,7 +461,7 @@ export function discover(root = process.cwd(), explain = false): Project {
 								if (
 									op === ts.SyntaxKind.EqualsEqualsEqualsToken &&
 									ts.isStringLiteral(expr.right) &&
-									/^[a-z-]{1,20}$/.test(expr.right.text)
+									/^[a-z_-]{1,28}$/.test(expr.right.text)
 								)
 									return l + "=" + expr.right.text;
 								if (
@@ -590,6 +590,28 @@ export function discover(root = process.cwd(), explain = false): Project {
 											? "(" + arg.text + ")"
 											: ""),
 								);
+							}
+							if (
+								ts.isConditionalExpression(c) &&
+								ts.isIdentifier(c.whenTrue) &&
+								ts.isIdentifier(c.whenFalse)
+							) {
+								const condition = predicate(c.condition);
+								if (
+									condition &&
+									condition.length < 100 &&
+									[c.whenTrue, c.whenFalse].every((v) =>
+										/^[a-zA-Z_]\w{0,55}$/.test(v.text),
+									)
+								)
+									events.add(
+										"when " +
+											condition +
+											" -> " +
+											c.whenTrue.text +
+											" else " +
+											c.whenFalse.text,
+									);
 							}
 							if (ts.isConditionalExpression(c))
 								for (const side of [c.whenTrue, c.whenFalse])

@@ -308,11 +308,16 @@ function newScene(spec, environment) {
 		const lips = [0, -6, 5].map((y) =>
 			sweep(
 				head,
-				[
-					[-12, 16, 46],
-					[0, 16 + y, 48],
-					[12, 16, 46],
-				],
+				Array.from({ length: 9 }, (_, i) => {
+					const x = 3 * (i - 4),
+						height = 16 + y * (1 - (x / 12) ** 2);
+					return [
+						x,
+						height,
+						51 * Math.sqrt(1 - (x / 53) ** 2 - ((height - 46) / 58) ** 2) +
+							0.45,
+					];
+				}),
 				1.9,
 				"#71383b",
 			),
@@ -342,6 +347,22 @@ function newScene(spec, environment) {
 						(e.scale.y = 1 - 0.94 * Math.max(0, 1 - Math.abs(t - 0.82) * 30)),
 				),
 			);
+			if (spec.outcome)
+				motion.push((t) => {
+					const positive = spec.outcome.kind === "confirmed";
+					const reaction =
+						phase(t, 0.26, 0.58) *
+						(spec.outcome.kind === "retry" ? 1 - phase(t, 0.56, 0.78) : 1);
+					lips.forEach(
+						(m, i) =>
+							(m.visible = i === (reaction > 0.36 ? (positive ? 1 : 2) : 0)),
+					);
+					brows.forEach(
+						(b, i) =>
+							(b.rotation.z =
+								(i ? 1 : -1) * (positive ? 0.14 : -0.28) * reaction),
+					);
+				});
 			phoneMaps = handheld({
 				T,
 				world,

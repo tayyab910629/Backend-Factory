@@ -352,6 +352,32 @@ assert.equal(
 assert.equal(external.display.action, "Submit");
 assert.equal(hosted.review.passes[0].contacts.length, 1);
 assert.ok(hosted.review.passes[0].contacts[0].miss < 0.01);
+const outcomes = await proof(
+	'function draw(){return {actor:{},display:{context:"Order update"},objects:[{kind:"box",at:[0,0,-300]}]}}',
+	{
+		cinema: true,
+		summary: "Delivery",
+		steps: ["confirmed", "failed", "retry"].map((framing, i) => ({
+			...plan.steps[0],
+			choice: "",
+			heading: ["Delivered", "Delivery failed", "Retry delivery"][i],
+			control: i === 2 ? "Retry" : "",
+			framing,
+		})),
+	},
+	{
+		title: "Delivery",
+		ai: "local",
+		nodes: [1, 2, 3].map((line) => ({ file: "delivery.ts", line })),
+	},
+);
+assert.deepEqual(
+	outcomes.report.records.map((r) => r.contacts.length),
+	[0, 0, 1],
+);
+assert.ok(outcomes.report.records[2].contacts[0].miss < 0.01);
+assert.ok(outcomes.report.records.every((r) => !r.warnings.length));
+assert.equal(new Set(outcomes.frames).size, 3);
 const program = [
 	"function draw(i,alt){",
 	'const s=alt?"Test":"Start";',

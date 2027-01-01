@@ -91,7 +91,7 @@ function paint(fraction){
      const scene=variants[option];track.hidden=still.matches;
      if(fraction!==undefined||still.matches){render3d(scene,fraction??1);return}
      const start=performance.now();
-     const tick=()=>{const t=Math.min(1,(performance.now()-start)/(scene.hosted?6100:3600));sync(t);render3d(scene,t);if(t<1)run=requestAnimationFrame(tick)};
+     const tick=()=>{const t=Math.min(1,(performance.now()-start)/(scene.hosted?6100:scene.outcome?.kind==="retry"?5100:3600));sync(t);render3d(scene,t);if(t<1)run=requestAnimationFrame(tick)};
      tick();return
    }
  }
@@ -161,7 +161,7 @@ if(document.fullscreenEnabled){
  if(variants?.[0]?.decision&&option===0&&switchState){switchState(1);schedule();return}
  if(next.disabled){cancel();return}
  select(at+1);if(next.disabled&&!variants?.[0]?.decision)cancel();else schedule();
- },variants?.[option]?.hosted?7200:4800);
+ },variants?.[option]?.hosted?7200:variants?.[option]?.outcome?.kind==="retry"?6200:4800);
  }
  schedule();
  };

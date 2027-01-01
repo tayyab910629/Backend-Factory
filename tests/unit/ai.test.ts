@@ -189,6 +189,7 @@ export function Orders(){
  const selectOrder=(item)=>{
  if(!item.hasSpace) return setWarning("confidential text");
  setMethod("pickup");
+ const submit=item.deliveryStatus==="order_failed"?retryOrder:startOrder;
  fetchOrderQuote(item.id);
  if(item.provider==="example" && item.reviewUrl)window.location.href=item.reviewUrl;
  window.location.assign("https://example.test/confidential");
@@ -217,6 +218,7 @@ export function Orders(){
 				"setMethod(pickup)",
 				"bound tap handler",
 				"fetchOrderQuote",
+				"when deliveryStatus=order_failed -> retryOrder else startOrder",
 				"requires (provider=example AND reviewUrl) -> browser redirect via reviewUrl",
 			]),
 		);

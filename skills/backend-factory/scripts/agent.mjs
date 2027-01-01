@@ -72,6 +72,9 @@ export async function runAgent({
 									"interaction",
 									"handheld",
 									"hosted",
+									"confirmed",
+									"failed",
+									"retry",
 									"detail",
 									"mechanism",
 									"location",
@@ -172,6 +175,16 @@ export async function runAgent({
 			used.add(s.heading.toLowerCase());
 			// Use the real bound handler as a portable dynamic-label hint, without forwarding JSX or inventing runtime values.
 			const ref = rows.find((r) => r.id === s.source);
+			if (["confirmed", "failed", "retry"].includes(s.framing)) {
+				if (
+					s.framing === "retry" &&
+					![ref?.method, ...(ref?.calls ?? []), ...(ref?.uiSignals ?? [])].some(
+						(token) => /retry|tryAgain|resubmit|requeue/i.test(token ?? ""),
+					)
+				)
+					throw Error("Retry requires evidence in the cited method");
+				s.choice = s.normal = s.other = s.alternative = "";
+			}
 			if (s.framing === "hosted") {
 				const redirects =
 					ref?.uiSignals?.filter((v) => v.includes("browser redirect via ")) ??
@@ -192,6 +205,7 @@ export async function runAgent({
 			if (
 				s.framing !== "decision" &&
 				s.framing !== "hosted" &&
+				!["confirmed", "failed", "retry"].includes(s.framing) &&
 				ref?.uiSignals?.includes("bound tap handler") &&
 				/^(handle|on)[A-Z]/.test(ref.method)
 			) {

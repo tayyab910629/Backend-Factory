@@ -1,3 +1,4 @@
+import { outcomePage } from "./outcome.mjs";
 import { hostedPage } from "./hosted.mjs";
 // Measurements in device-local space. Both the hit test and the finger use the painted button bounds.
 export function handheld({
@@ -24,7 +25,9 @@ export function handheld({
 	body.rotation.y = 1.37;
 	const device = group(world, 114, 207, 0);
 	device.rotation.set(-0.16, -0.68, -0.045, "YXZ");
-	const { display: d } = scene;
+	const { display: d, outcome } = scene;
+	const passive = outcome && outcome.kind !== "retry";
+	const dynamic = outcome || scene.hosted;
 	const W = 68,
 		H = 140,
 		Z = 5;
@@ -119,6 +122,11 @@ export function handheld({
 		rect(541, 40, 55, 25, 7, dark);
 		rect(546, 45, 34, 15, 4, "#e3effb");
 		rect(599, 47, 4, 11, 2, dark);
+		if (outcome) {
+			outcomePage({ c, rect, text, action, t, phase, outcome });
+			c.restore();
+			return;
+		}
 		if (scene.hosted) {
 			hostedPage({
 				c,
@@ -168,7 +176,7 @@ export function handheld({
 		rect(226, 1358, 228, 12, 6, dark);
 		c.restore();
 	}
-	const pages = (scene.hosted ? [0] : [0, 1, 2]).map((i) =>
+	const pages = (dynamic ? [0] : [0, 1, 2]).map((i) =>
 		texture(680, 1400, (c) => paint(c, i === 1, i === 2)),
 	);
 	const face = add(
@@ -234,16 +242,19 @@ export function handheld({
 		ball(finger, -17 - i * 3, -10 - i * 5, 0, 7, 4, 6, skin);
 	ball(finger, -26, -1, 6, 9, 5, 5, skin);
 	motion.push((t) => {
-		if (scene.hosted) {
+		if (dynamic) {
 			const map = pages[0];
 			paint(map.image.getContext("2d"), false, false, t);
 			map.needsUpdate = true;
 			device.rotation.y =
 				-0.68 + 0.08 * phase(t, 0.04, 0.35) - 0.045 * phase(t, 0.55, 0.76);
 		}
-		const reach =
-			phase(t, scene.hosted ? 0.28 : 0.08, 0.46) * (1 - phase(t, 0.55, 0.86));
-		const pressed = phase(t, 0.44, 0.49) * (1 - phase(t, 0.53, 0.61));
+		const reach = passive
+			? 0
+			: phase(t, dynamic ? 0.28 : 0.08, 0.46) * (1 - phase(t, 0.55, 0.86));
+		const pressed = passive
+			? 0
+			: phase(t, 0.44, 0.49) * (1 - phase(t, 0.53, 0.61));
 		device.position.z = -pressed * 1.4;
 		const normal = vec(0, 0, 1).applyQuaternion(device.quaternion);
 		const target = destination();
@@ -255,7 +266,14 @@ export function handheld({
 		tap(finger.localToWorld(vec(-35, -10, 0)));
 		head.rotation.y = -0.14;
 		head.rotation.x = 0.32 + 0.05 * reach;
-		if (!scene.hosted)
+		if (passive) {
+			const react = phase(t, 0.28, 0.66);
+			head.rotation.x += react * (outcome.kind === "confirmed" ? -0.15 : 0.14);
+			head.rotation.y -= 0.17 * react;
+			world.userData.miss = null;
+			return;
+		}
+		if (!dynamic)
 			face.material.map = pages[t > 0.59 ? 2 : pressed > 0.3 ? 1 : 0];
 		const contact = pad.getWorldPosition(vec()).addScaledVector(normal, -4.5);
 		world.userData.miss = contact.distanceTo(target);

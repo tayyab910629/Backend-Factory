@@ -213,8 +213,9 @@ export function cinemaAsset(variants, step) {
 						},
 					};
 				}
+				const outcome = ["confirmed", "failed", "retry"].includes(step.framing);
 				const handheld =
-					step.framing === "handheld" || step.framing === "hosted";
+					outcome || step.framing === "handheld" || step.framing === "hosted";
 				const touch = step.framing === "interaction" || handheld;
 				const scene = cleanScene({
 					...body,
@@ -245,6 +246,17 @@ export function cinemaAsset(variants, step) {
 							step.heading,
 					).slice(0, 22);
 					scene.camera = [-13, 6, 258, 70, 218, 6];
+					if (outcome) {
+						const retry = step.framing === "retry";
+						scene.actor.pose = retry ? "touch" : "look";
+						scene.outcome = {
+							kind: step.framing,
+							title: step.heading.slice(0, 30),
+							context: String(body.display?.context || "").slice(0, 32),
+							action: retry ? step.control || scene.display.action : "",
+						};
+						scene.camera = [-16, 5, 249, 73, 210, 3];
+					}
 					if (step.framing === "hosted") {
 						scene.hosted = {
 							provider: step.hostedProvider || "",
