@@ -1,5 +1,6 @@
 import {
 	answerGuide,
+	agentRuntime,
 	direction,
 	checkDrawing,
 	checkVector,
@@ -23,6 +24,7 @@ export const request = z.object({
 		.regex(/^[\w./:-]{1,120}$/),
 	key: z.string().trim().max(1024).optional(),
 	consent: z.boolean().optional(),
+	agent: z.boolean().optional(),
 });
 type Input = z.infer<typeof request>;
 const tokens = (v: string) =>
@@ -446,35 +448,62 @@ export async function answer(
 		prompt: string,
 		format: object,
 		drawing = false,
+		images: string[] = [],
 	) {
+		const content = images.length
+			? [
+					{ type: "text", text: prompt },
+					...images.map((data) => ({
+						type: "image",
+						source: { type: "base64", media_type: "image/png", data },
+					})),
+				]
+			: prompt;
 		const body = ollama
 			? {
 					model,
 					messages: [
 						{ role: "system", content: artPrompt },
-						{ role: "user", content: prompt },
+						{
+							role: "user",
+							content: prompt,
+							...(images.length ? { images } : {}),
+						},
 					],
 					format,
 					stream: true,
 					think: false,
 					options: {
 						temperature: drawing ? 0.55 : 0,
-						num_ctx: drawing ? 4096 : 12288,
-						num_predict: drawing ? 1200 : 2500,
+						num_ctx: input.agent ? 32768 : drawing ? 4096 : 12288,
+						num_predict: input.agent ? 12000 : drawing ? 1200 : 2500,
 					},
 				}
 			: claude
 				? {
 						model,
 						system: artPrompt + " Schema " + JSON.stringify(format),
-						messages: [{ role: "user", content: prompt }],
-						max_tokens: 6800,
+						messages: [{ role: "user", content }],
+						max_tokens: input.agent ? 14000 : 6800,
 					}
 				: {
 						model,
 						store: false,
 						instructions: artPrompt,
-						input: prompt,
+						input: images.length
+							? [
+									{
+										role: "user",
+										content: [
+											{ type: "input_text", text: prompt },
+											...images.map((data) => ({
+												type: "input_image",
+												image_url: "data:image/png;base64," + data,
+											})),
+										],
+									},
+								]
+							: prompt,
 						text: {
 							format: {
 								type: "json_schema",
@@ -483,7 +512,7 @@ export async function answer(
 								schema: format,
 							},
 						},
-						max_output_tokens: 8500,
+						max_output_tokens: input.agent ? 15000 : 8500,
 					};
 		const signal = AbortSignal.timeout(900000);
 		const r = await fetch(url, {
@@ -520,6 +549,29 @@ export async function answer(
 						?.flatMap((o: any) => o.content ?? [])
 						.find((c: any) => c.type === "output_text")?.text;
 		return raw;
+	}
+	if (input.agent) {
+		try {
+			const result = await agentRuntime().runAgent({
+				rows,
+				query: input.query,
+				provider,
+				model,
+				generate,
+				progress,
+				signal: stop,
+			});
+			return { ...result, considered: rows.length, limited: project.limited };
+		} catch (e) {
+			if (e instanceof AIError) throw e;
+			if (e instanceof Error && /playwright|browserType/i.test(e.message))
+				throw new AIError(
+					"Visual review needs Playwright and Chrome or Chromium on the server.",
+				);
+			throw new AIError(
+				"The agent could not produce a valid reviewed guide. Check the model supports images and structured output.",
+			);
+		}
 	}
 	progress?.(
 		"Planning the walkthrough from " + rows.length + " source references…",

@@ -3,7 +3,7 @@ import path from "node:path";
 const lock = JSON.parse(fs.readFileSync("package-lock.json")).packages;
 const lines = [
 	"BackendFactory · Third-party notices",
-	"Anatomy · https://github.com/wheresryan22/anatomy · MIT · Copyright (c) 2026 Ryan · selected geometry modules and references · see skills/backend-factory/vendor/anatomy/LICENSE",
+	"Isometric geometry kit · MIT · Copyright (c) 2026 Ryan · selected geometry modules and references · see skills/backend-factory/vendor/geometry/LICENSE",
 	"OpenTelemetry Proto 1.7.0 · https://github.com/open-telemetry/opentelemetry-proto/tree/v1.7.0 · Apache-2.0 · unmodified subset · see proto/LICENSE",
 	"Installed packages below include build and test tools. Libraries are used without source edits. Browser modules are bundled and minified. Preserve upstream notices and licence terms when redistributing.",
 ];

@@ -1,4 +1,4 @@
-const colors = {
+export const colors = {
 	teal: ["#66eed1", "#13877e", "#064348"],
 	dark: ["#405772", "#192e45", "#071522"],
 	metal: ["#f8ffff", "#9eb9cd", "#425c76"],
@@ -20,14 +20,14 @@ const tags = new Set(
 	"g path rect circle ellipse polygon polyline line text".split(" "),
 );
 const attrs = new Set(
-	"x y x1 y1 x2 y2 width height rx ry d points cx cy r opacity fill fill-opacity stroke stroke-opacity stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset fill-rule transform text-anchor font-weight font-size letter-spacing dominant-baseline".split(
+	"data-tip data-target data-fit data-at data-align data-motion x y x1 y1 x2 y2 width height rx ry d points cx cy r opacity fill fill-opacity stroke stroke-opacity stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset fill-rule transform text-anchor font-weight font-size letter-spacing dominant-baseline".split(
 		" ",
 	),
 );
 
 // Rebuild from an allowlist. Never insert a provider fragment directly into the guide.
-function fragment(input) {
-	if (typeof input !== "string" || input.length > 32000)
+export function fragment(input) {
+	if (typeof input !== "string" || input.length > 90000)
 		throw Error("Invalid drawing size");
 	const stack = [];
 	let out = "",
@@ -46,7 +46,7 @@ function fragment(input) {
 		const match = /^<([a-z]+)\b/.exec(token);
 		if (!match || !tags.has(match[1]))
 			throw Error("Only SVG shapes are supported");
-		if (++count > 240 || stack.length > 20) throw Error("Drawing too complex");
+		if (++count > 900 || stack.length > 20) throw Error("Drawing too complex");
 		const name = match[1],
 			seen = new Set();
 		out += "<" + name;

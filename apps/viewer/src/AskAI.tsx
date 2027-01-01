@@ -8,6 +8,16 @@ type Answer = {
 	considered: number;
 	html?: string;
 	previewUrl?: string;
+	review?: {
+		changes: number;
+		notes: string[];
+		passes: {
+			sheets: string[];
+			contacts: unknown[];
+			warnings: string[];
+			fixes: unknown[];
+		}[];
+	};
 };
 async function post(
 	path: string,
@@ -68,6 +78,7 @@ export function AskAI({
 		[error, fail] = useState(""),
 		[result, setResult] = useState<Answer>(),
 		[progress, setProgress] = useState(""),
+		[agent, setAgent] = useState(true),
 		[busy, setBusy] = useState(false),
 		[preview, setPreview] = useState(""),
 		[consent, allow] = useState(false);
@@ -160,7 +171,14 @@ export function AskAI({
 			setResult(undefined);
 			const answer = await post(
 				"ask",
-				{ query, provider, model, key: local ? undefined : key, consent },
+				{
+					query,
+					provider,
+					model,
+					key: local ? undefined : key,
+					consent,
+					agent,
+				},
 				c.signal,
 				(message) => {
 					if (!c.signal.aborted) setProgress(message);
@@ -333,6 +351,27 @@ export function AskAI({
 							</div>
 						)}
 						<label>
+							Workflow
+							<select
+								aria-label="Workflow"
+								value={agent ? "review" : "quick"}
+								onChange={(e) => {
+									setAgent(e.target.value === "review");
+									clear();
+								}}
+							>
+								<option value="review">Agent · draw, review and refine</option>
+								<option value="quick">Quick · single pass</option>
+							</select>
+						</label>
+						{agent && (
+							<small>
+								Use a model with image support. The agent writes a shared scene
+								program and checks the rendered frames. This can take several
+								minutes.
+							</small>
+						)}
+						<label>
 							Question
 							<textarea
 								required
@@ -349,7 +388,9 @@ export function AskAI({
 						<p>
 							{local
 								? "Runs locally using method names, call relationships and selected state fields. No API key needed."
-								: "Review the question and code metadata before sending. One planning request and up to six illustration requests may incur charges. Only the plan uses code metadata. Keys entered here clear when you close this panel."}
+								: agent
+									? "Review your question and code metadata. Up to five paid requests may send this plan, generated scene code and rendered illustration frames to your selected provider."
+									: "Review the question and code metadata before sending. One planning request and up to six illustration requests may incur charges. Only the plan uses code metadata. Keys entered here clear when you close this panel."}
 						</p>
 						{!local && preview && (
 							<>
@@ -405,6 +446,27 @@ export function AskAI({
 							methods{result.limited ? " · Partial scan" : ""}
 						</small>
 						<h3>{result.summary}</h3>
+						{result.review && (
+							<details>
+								<summary>
+									Visual review · {result.review.passes.length} render passes ·{" "}
+									{result.review.changes} edits
+								</summary>
+								{result.review.passes.map((r, i) => (
+									<p key={i}>
+										Pass {i + 1} · {r.sheets.length} sequences ·{" "}
+										{r.contacts.length} contact checks · {r.fixes.length}{" "}
+										automatic fixes
+									</p>
+								))}
+								{result.review.notes.map((note, i) => (
+									<p key={i}>{note}</p>
+								))}
+								{result.review.passes.at(-1)?.warnings.map((w, i) => (
+									<p key={i}>{w}</p>
+								))}
+							</details>
+						)}
 						<div className="askRow">
 							{result.previewUrl && (
 								<button

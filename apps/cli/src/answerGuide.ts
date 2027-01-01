@@ -7,6 +7,9 @@ const base = path.resolve(
 		? "../../../skills/backend-factory"
 		: "../../../../skills/backend-factory",
 );
+export function agentRuntime() {
+	return require(path.join(base, "scripts/agent.mjs"));
+}
 const section = readFileSync(path.join(base, "SKILL.md"), "utf8")
 	.split("## Built-in storyboard mode")[1]
 	?.split("## Build the guide")[0];

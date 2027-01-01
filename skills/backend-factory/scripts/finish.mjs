@@ -190,7 +190,9 @@ async function inspect(svgText) {
 export async function finish(draft, destination, root = process.cwd()) {
 	if (!draft || !destination)
 		throw Error("Pass draft.json and a fresh output directory");
-	const guide = author(draft, root);
+	return finishGuide(author(draft, root), destination);
+}
+export async function finishGuide(guide, destination, signal) {
 	const out = path.resolve(destination),
 		dir = out + "-review";
 	if (fs.existsSync(out) || fs.existsSync(dir))
@@ -212,7 +214,12 @@ export async function finish(draft, destination, root = process.cwd()) {
 		channel: process.platform === "win32" ? "chrome" : undefined,
 		headless: true,
 	});
+	const cancel = () => {
+		void browser.close().catch(() => {});
+	};
+	signal?.addEventListener("abort", cancel, { once: true });
 	try {
+		signal?.throwIfAborted();
 		const ctx = await browser.newContext({
 			viewport: { width: 1480, height: 1024 },
 			reducedMotion: "no-preference",
@@ -245,8 +252,8 @@ export async function finish(draft, destination, root = process.cwd()) {
 		};
 		const file = render(guide, out);
 		fs.mkdirSync(dir);
-		const license = new URL("../vendor/anatomy/LICENSE", import.meta.url);
-		fs.copyFileSync(license, path.join(out, "ANATOMY-LICENSE.txt"));
+		const license = new URL("../vendor/geometry/LICENSE", import.meta.url);
+		fs.copyFileSync(license, path.join(out, "GEOMETRY-LICENSE.txt"));
 		await page.route("**/*", (r) =>
 			r.request().url() === pathToFileURL(file).href ? r.continue() : r.abort(),
 		);
@@ -323,6 +330,7 @@ export async function finish(draft, destination, root = process.cwd()) {
 		);
 		return { file, dir, report };
 	} finally {
+		signal?.removeEventListener("abort", cancel);
 		await browser.close();
 	}
 }
@@ -330,21 +338,22 @@ if (
 	process.argv[1] &&
 	pathToFileURL(process.argv[1]).href === import.meta.url
 ) {
-	const { file, dir, report } = await finish(process.argv[2], process.argv[3]);
-	const warnings = [
-		...report.issues,
-		...report.issuesFromBrowser,
-		...report.records.flatMap((r) =>
-			r.warnings.map((w) => r.title + " · " + w),
-		),
-	];
-	console.log({
-		file,
-		dir,
-		frames: report.sheets.length + " sheets",
-		repairs: report.records.flatMap((r) => r.fixes).length,
-		warnings,
-		suggestions: report.suggestions,
+	finish(process.argv[2], process.argv[3]).then(({ file, dir, report }) => {
+		const warnings = [
+			...report.issues,
+			...report.issuesFromBrowser,
+			...report.records.flatMap((r) =>
+				r.warnings.map((w) => r.title + " · " + w),
+			),
+		];
+		console.log({
+			file,
+			dir,
+			frames: report.sheets.length + " sheets",
+			repairs: report.records.flatMap((r) => r.fixes).length,
+			warnings,
+			suggestions: report.suggestions,
+		});
+		if (warnings.length) process.exitCode = 1;
 	});
-	if (warnings.length) process.exitCode = 1;
 }

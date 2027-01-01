@@ -66,7 +66,16 @@ test("agent pass renders every option, registers contact and fits text without c
 		report.records[0].contacts.map((c: { miss: number }) => c.miss),
 	).toEqual([0, 0]);
 	expect(fs.readFileSync(file, "utf8")).toBe(src);
-	expect(fs.existsSync(path.join(folder, "out/ANATOMY-LICENSE.txt"))).toBe(
+	expect(fs.existsSync(path.join(folder, "out/GEOMETRY-LICENSE.txt"))).toBe(
 		true,
 	);
+});
+
+test("agent reviews both variants, applies valid edits and retains a working guide on invalid edits", () => {
+	test.setTimeout(60000);
+	const result = spawnSync(process.execPath, ["tests/agent-run.mjs"], {
+		encoding: "utf8",
+		timeout: 55000,
+	});
+	expect(result.status, result.stderr).toBe(0);
 });

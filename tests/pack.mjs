@@ -39,9 +39,12 @@ for (const file of [
 	"skills/backend-factory/scripts/vector.mjs",
 	"skills/backend-factory/SKILL.md",
 	"skills/backend-factory/scripts/render.mjs",
- "skills/backend-factory/scripts/finish.mjs",
- "skills/backend-factory/vendor/anatomy/kit/iso-kit.mjs",
- "skills/backend-factory/vendor/anatomy/LICENSE",
+	"skills/backend-factory/scripts/finish.mjs",
+	"skills/backend-factory/scripts/agent.mjs",
+	"skills/backend-factory/scripts/program.mjs",
+	"skills/backend-factory/references/agent.md",
+	"skills/backend-factory/vendor/geometry/kit/iso-kit.mjs",
+	"skills/backend-factory/vendor/geometry/LICENSE",
 	"skills/backend-factory/scripts/guide.html",
 	"dist/packages/instrument/src/index.js",
 	"dist/apps/demo/src/index.js",
@@ -56,9 +59,9 @@ const s=http.createServer((req,res)=>res.end(process.argv[2]))
 s.listen(0,'127.0.0.1',()=>console.log('Target http://127.0.0.1:'+s.address().port))
 process.stdin.once('data',()=>{process.stdin.pause();s.close();process.exitCode=7})`,
 );
-execFileSync(process.execPath,[cli,"docs"],{cwd});
-assert(existsSync(path.join(cwd,"backend-guide","index.html")));
-assert(existsSync(path.join(cwd,"backend-guide","README.md")));
+execFileSync(process.execPath, [cli, "docs"], { cwd });
+assert(existsSync(path.join(cwd, "backend-guide", "index.html")));
+assert(existsSync(path.join(cwd, "backend-guide", "README.md")));
 const child = spawn(
 	process.execPath,
 	[

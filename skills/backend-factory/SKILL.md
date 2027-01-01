@@ -25,6 +25,12 @@ Compose the opening as a miniature environment with a distinctive silhouette. Sh
 
 Derive the story, branch conditions and any concrete values from evidence in this checkout. Use symbolic representations where values depend on live data. Keep all feature-specific drawing and narrative in the private draft. Never add project detection or canned scenarios to the skill.
 
+## Author and review the guide
+
+Read `references/illustration.md`. Write a private drawing program with reusable parts for the entire journey. Use `vendor/geometry/kit/iso-kit.mjs` for projection when useful. Include interactive alternatives for supported branches. Use `scripts/finish.mjs` to render the guide to a fresh folder, inspect the contact sheets and mobile view, fix the drawing program and repeat. Check that every changed state reads clearly and that contact points meet. Report remaining defects and distinguish illustrated outcomes from runtime observations.
+
+The built-in reviewed workflow uses `references/agent.md` and executes the drawing program in an isolated runtime. Keep all generated drawing logic within that runtime. The following instructions serve the quick workflow.
+
 ## Built-in storyboard mode
 
 Direct and draw an original animated miniature diorama for every method. Invent the objects, silhouettes, colors and choreography from the user's domain. Open with the human context and a distinctive setting from the question, then cut to different close-ups of the things changing. Show the actual domain and recognizable tools people use. Avoid unrelated industrial machinery, gears, valves, lights and decorative devices. Prefer a concrete depiction to a metaphor. Keep a consistent color motif across shots. No diagram, generic blocks, arrows or floating captions. Show plausible physical metaphors, not literal claims about the UI. Give failure its own contrasting shot when supported. Never invent a failure reason.
