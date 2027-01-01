@@ -6,6 +6,7 @@ import {
 	Box3,
 	CylinderGeometry,
 	Mesh,
+	Raycaster,
 } from "three";
 import {
 	inspectFraming,
@@ -46,12 +47,37 @@ test("spring stays seated and pipe fittings land on both ports", () => {
 import {
 	assembly,
 	balanceWeb,
+	shellCover,
 	journal,
 	flange,
 	studioFloor,
 	gearPair,
 	sliderCrank,
 } from "../../skills/backend-factory/scripts/mechanics.mjs";
+
+test("service covers seat on the gasket and leave an open cavity", () => {
+	const m = finishes({ paint: 0x226688, accent: 0xffbb33 });
+	for (const [w, h, d, ribs] of [
+		[6, 1, 2, 5],
+		[1, 0.25, 2, 0],
+		[4, 0.22, 1, 2],
+	]) {
+		const cover = shellCover(w, h, d, m, { ribs, bolts: 3 });
+		const box = new Box3().setFromObject(cover);
+		expect(box.min.y).toBeCloseTo(0, 5);
+		expect(box.max.y).toBeCloseTo(h, 5);
+		expect(box.getSize(new Vector3()).x).toBeCloseTo(w, 5);
+		expect(box.getSize(new Vector3()).z).toBeCloseTo(d, 5);
+		const hits = new Raycaster(
+			new Vector3(0, -1, 0),
+			new Vector3(0, 1, 0),
+		).intersectObject(cover, true);
+		expect(hits.length).toBeGreaterThan(0);
+		expect(hits[0].point.y).toBeGreaterThan(h * 0.4);
+		expect(cover.children).toHaveLength(4 + ribs + 6);
+	}
+	expect(() => shellCover(1, 0, 2, m)).toThrow();
+});
 
 test("turned bearings fit between paired webs at every phase", () => {
 	const m = finishes({ paint: 0xa36b17, accent: 0x113322 });

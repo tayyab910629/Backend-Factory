@@ -1,4 +1,5 @@
 import * as T from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 export {
 	contactPatch,
 	studioFloor,
@@ -16,8 +17,28 @@ export function studio(renderer, scene, center, radius) {
 		room = new RoomEnvironment();
 	// Broad reflection bands and narrow dark flags define curved metal in motion.
 	const card = new T.PlaneGeometry();
+	// Graded light panels produce a broad roll-off and a crisp leading edge.
+	const pixels = new Uint8Array(128 * 4);
+	for (let i = 0; i < 128; i++) {
+		const x = i / 127;
+		const v = Math.round(
+			255 *
+				(0.16 +
+					0.84 *
+						T.MathUtils.smoothstep(x, 0, 0.09) *
+						(1 - T.MathUtils.smoothstep(x, 0.28, 1))),
+		);
+		pixels.set([v, v, v, 255], 4 * i);
+	}
+	const diffuser = new T.DataTexture(pixels, 128, 1);
+	diffuser.minFilter = diffuser.magFilter = T.LinearFilter;
+	diffuser.needsUpdate = true;
 	function panel(x, y, z, w, h, color, gain) {
-		const material = new T.MeshBasicMaterial({ color, toneMapped: false });
+		const material = new T.MeshBasicMaterial({
+			color,
+			toneMapped: false,
+			map: gain > 1 ? diffuser : null,
+		});
 		material.color.multiplyScalar(gain);
 		const mesh = new T.Mesh(card, material);
 		mesh.position.set(x, y, z);
@@ -35,6 +56,7 @@ export function studio(renderer, scene, center, radius) {
 	panel(0, -1.55, 3.4, 8, 0.94, 0x10161d, 1);
 	panel(0, 1.05, 3.55, 7, 0.34, 0xfff5e9, 3.4);
 	const env = pm.fromScene(room, 0.025);
+	diffuser.dispose();
 	room.dispose();
 	pm.dispose();
 	scene.environment = env.texture;
@@ -241,6 +263,108 @@ export function socketBolt(radius, material) {
 	bolt.add(head, washer, socket);
 	bolt.scale.setScalar(radius);
 	return bolt;
+}
+
+// Open-bottom service cover. The mating face is Y=0, the long axis is X.
+export function shellCover(
+	width,
+	height,
+	depth,
+	m,
+	{ ribs = 4, bolts = 4 } = {},
+) {
+	if (
+		![width, height, depth].every((v) => Number.isFinite(v) && v > 0) ||
+		!Number.isInteger(ribs) ||
+		ribs < 0 ||
+		ribs > 32 ||
+		!Number.isInteger(bolts) ||
+		bolts < 2 ||
+		bolts > 64
+	)
+		throw RangeError("Invalid cover dimensions");
+	const root = new T.Group(),
+		s = Math.min(width, depth, height * 3),
+		inset = 0.115 * s,
+		wall = 0.035 * s;
+	const shoulder = Math.min(height * 0.15, 0.065 * s);
+	function rectangle(path, d) {
+		const x = width / 2 - d,
+			z = depth / 2 - d,
+			r = Math.min(0.1 * s, x * 0.48, z * 0.48);
+		path.moveTo(-x + r, -z);
+		path.lineTo(x - r, -z);
+		path.absarc(x - r, -z + r, r, -Math.PI / 2, 0);
+		path.lineTo(x, z - r);
+		path.absarc(x - r, z - r, r, 0, Math.PI / 2);
+		path.lineTo(-x + r, z);
+		path.absarc(-x + r, z - r, r, Math.PI / 2, Math.PI);
+		path.lineTo(-x, -z + r);
+		path.absarc(-x + r, -z + r, r, Math.PI, Math.PI * 1.5);
+		return path;
+	}
+	function add(geo, mat, y) {
+		const part = new T.Mesh(geo, mat);
+		part.position.y = y;
+		part.castShadow = part.receiveShadow = true;
+		root.add(part);
+		return part;
+	}
+	function ring(d, y, h, mat) {
+		const bevel = Math.min(h * 0.2, wall * 0.16);
+		const shape = rectangle(new T.Shape(), d + bevel);
+		shape.holes.push(rectangle(new T.Path(), inset + wall - bevel));
+		const geo = new T.ExtrudeGeometry(shape, {
+			depth: h - 2 * bevel,
+			bevelThickness: bevel,
+			bevelSize: bevel,
+			bevelSegments: 3,
+			curveSegments: 8,
+		});
+		add(geo.rotateX(-Math.PI / 2), mat, y + bevel);
+	}
+	ring(0.013 * s, 0, 0.018 * s, m.rubber);
+	ring(0, 0.018 * s, 0.042 * s, m.steel);
+	ring(inset, 0.06 * s, height - shoulder - 0.06 * s, m.paint);
+	// A rolled shoulder terminates in a broad uninterrupted crown.
+	const rise = ribs ? Math.min(0.023 * s, (depth / (ribs + 1)) * 0.2) : 0;
+	const cap = rectangle(new T.Shape(), inset + shoulder);
+	const roof = new T.ExtrudeGeometry(cap, {
+		depth: wall,
+		bevelThickness: shoulder,
+		bevelSize: shoulder,
+		bevelSegments: 6,
+		curveSegments: 8,
+	});
+	add(roof.rotateX(-Math.PI / 2), m.paint, height - shoulder - rise - wall);
+	if (ribs) {
+		const rail = new RoundedBoxGeometry(
+			width - 2 * inset - 3 * shoulder,
+			2 * rise,
+			2.5 * rise,
+			3,
+			rise * 0.94,
+		);
+		for (let i = 1; i <= ribs; i++)
+			add(rail, m.paint, height - rise).position.z =
+				(i / (ribs + 1) - 0.5) * (depth - 2 * inset - 2 * shoulder);
+	}
+	const fastener = socketBolt(
+		Math.min(0.042 * s, ((width - 0.24 * s) / (bolts - 1)) * 0.4),
+		m.polished,
+	);
+	for (const sign of [-1, 1])
+		for (let i = 0; i < bolts; i++) {
+			const b = fastener.clone();
+			b.rotation.x = -Math.PI / 2;
+			b.position.set(
+				(i / (bolts - 1) - 0.5) * (width - 0.24 * s),
+				0.06 * s,
+				sign * (depth / 2 - 0.057 * s),
+			);
+			root.add(b);
+		}
+	return root;
 }
 
 // A bored, turned flange. The raised face is relieved around each washer.

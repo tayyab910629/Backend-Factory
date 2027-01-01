@@ -235,7 +235,7 @@ function surface(brushed) {
 export function finishes({ paint, accent, unit = 1 }) {
 	const brush = surface(true),
 		powder = surface(false);
-	function alloy(color, roughness) {
+	function alloy(color, roughness, anisotropy = 0.26) {
 		return new T.MeshPhysicalMaterial({
 			color,
 			metalness: 0.94,
@@ -243,7 +243,7 @@ export function finishes({ paint, accent, unit = 1 }) {
 			roughnessMap: brush,
 			bumpMap: brush,
 			bumpScale: unit * 0.00085,
-			anisotropy: 0.38,
+			anisotropy,
 		});
 	}
 	function enamel(color) {
@@ -261,8 +261,9 @@ export function finishes({ paint, accent, unit = 1 }) {
 	return {
 		paint: enamel(paint),
 		accent: enamel(accent),
-		steel: alloy(0xc4cdd6, 0.32),
-		polished: alloy(0xe1e6ec, 0.18),
+		steel: alloy(0xb6c0ca, 0.31),
+		polished: alloy(0xe1e6ec, 0.19, 0.12),
+		blued: alloy(0x596979, 0.39, 0.18),
 		cast: new T.MeshStandardMaterial({
 			color: 0x8e989f,
 			metalness: 0.78,

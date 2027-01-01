@@ -36,6 +36,6 @@ For physical machinery build a complete representative assembly. Follow the prec
 
 Apply the editorial presentation pass in references/experience.md. For standalone object studies use a luminous, seamless studio, studioFloor and the layered metal finishes described in spatial.md. Art-direct the whole page with the same care as the model.
 
-For physical models follow the camera audition and rotating detail checks in spatial.md. Compare actual rendered viewpoints before choosing the opening and reset pose.
+For physical models follow the enclosure, camera audition and rotating detail checks in spatial.md. Start from the complete exterior and selectively section the side facing the viewer. Compare actual rendered viewpoints before choosing the opening and reset pose.
 
 Build the offline index.html. Run the checks, inspect desktop and phone renders and correct issues before delivery. Link the HTML directly and report verified behavior, theme sources, what was generated, and remaining uncertainties.
