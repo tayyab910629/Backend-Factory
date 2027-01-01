@@ -60,6 +60,9 @@ const result = await build({
 		".webp": "dataurl",
 	},
 	alias: {
+		"backend-factory/mechanics": fileURLToPath(
+			new URL("./mechanics.mjs", import.meta.url),
+		),
 		"backend-factory/artwork": fileURLToPath(
 			new URL("./artwork.mjs", import.meta.url),
 		),
@@ -166,24 +169,7 @@ try {
 					await capture(name + "-" + label);
 					if (
 						!(await art.count()) &&
-						(label === "subject-full" || label === "subject-action")
-					) {
-						const frame = await p
-							.locator("canvas:visible")
-							.first()
-							.getAttribute("data-subject-frame");
-						const box = frame && JSON.parse(frame);
-						if (!box?.visible || !(box.height >= 0.42))
-							errors.push(
-								name +
-									" " +
-									label +
-									" needs visible head and feet occupying at least 42% of the viewport height. Check inspectFraming() and camera fit.",
-							);
-					}
-					if (
-						!(await art.count()) &&
-						/^(subject|backend|outcome)-/.test(label)
+						/^(machine|subject|backend|outcome)-/.test(label)
 					) {
 						const canvas = await p
 							.locator("canvas:visible")

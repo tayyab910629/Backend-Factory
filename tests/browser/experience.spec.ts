@@ -51,13 +51,21 @@ test("the skill discovers local styles, verifies references and bundles an indep
 	write("page.html", "<button>Change</button><script>/*bundle*/</script>");
 	write(
 		"app.js",
-		`import { WebGLRenderer, Vector3 } from "three";
+		`import { WebGLRenderer, Vector3, Scene, OrthographicCamera, MeshStandardMaterial } from "three";
+ import {gearPair,fitHubs,studio} from "backend-factory/mechanics";
  import {joint} from "backend-factory/spatial";
  if(joint(new Vector3(),new Vector3(1,0,0),new Vector3(0,1,0),1,1).miss>1e-6)throw Error("contact");
  import refs from "./sources.json";
  const r=new WebGLRenderer(); r.setSize(220,160); document.body.append(r.domElement);
- const paint=c=>{r.setClearColor(c); r.clear()};paint(refs[0].anchor);
- document.querySelector("button").onclick=()=>{paint("red");document.title="Changed"};`,
+ const scene=new Scene(),camera=new OrthographicCamera(-.7,1.5,.8,-.8,.1,10);
+ camera.position.z=3;
+ studio(r,scene,new Vector3(.4,0,0),1.5);
+ const material=new MeshStandardMaterial({color:refs[0].anchor,metalness:.7,roughness:.3});
+ const drive=gearPair({teeth:[24,16],pitch:.04,depth:.08,material});
+ fitHubs(drive,.08,material,new MeshStandardMaterial({color:0xffbd45}));
+ scene.add(drive.group);
+ const paint=a=>{drive.turn(a); r.render(scene,camera)};paint(0);
+ document.querySelector("button").onclick=()=>{paint(.38);document.title="Changed"};`,
 	);
 	write(
 		"check.mjs",

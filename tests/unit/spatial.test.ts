@@ -16,6 +16,50 @@ import {
 } from "../../skills/backend-factory/scripts/spatial.mjs";
 
 import { portrait } from "../../skills/backend-factory/scripts/figure3d.mjs";
+import {
+	gearPair,
+	sliderCrank,
+} from "../../skills/backend-factory/scripts/mechanics.mjs";
+
+test("the connecting rod stays rigid over a complete stroke", () => {
+	for (let degree = 0; degree <= 360; degree++) {
+		const { pin, slide, stroke } = sliderCrank(
+			0.3,
+			0.84,
+			(degree * Math.PI) / 180,
+		);
+		expect(pin.length()).toBeCloseTo(0.3, 8);
+		expect(slide.distanceTo(pin)).toBeCloseTo(0.84, 8);
+		expect(slide.x).toBe(0);
+		expect(stroke).toBeGreaterThanOrEqual(-1e-9);
+		expect(stroke).toBeLessThanOrEqual(1 + 1e-9);
+		if (degree === 90 || degree === 270)
+			expect(stroke).toBeCloseTo(degree === 90 ? 1 : 0);
+	}
+	expect(() => sliderCrank(1, 0.9, 0)).toThrow(RangeError);
+});
+
+test("meshed wheels share a pitch point and rewind at the correct ratio", () => {
+	for (const n of [15, 16]) {
+		const { wheels, turn, bores } = gearPair({
+			teeth: [24, n],
+			pitch: 0.04,
+			depth: 0.08,
+		});
+		const [driver, follower] = wheels;
+		const phase = follower.rotation.z;
+		expect(follower.position.x).toBeCloseTo((24 + n) * 0.02);
+		expect(Math.cos(n * (Math.PI - phase))).toBeCloseTo(-1);
+		expect(bores[1]).toBeGreaterThan(0);
+		expect(
+			new Box3().setFromObject(driver, true).getSize(new Vector3()).z,
+		).toBeCloseTo(0.08);
+		turn(Math.PI / 12);
+		expect(follower.rotation.z - phase).toBeCloseTo((-2 * Math.PI) / n);
+		turn(0);
+		expect(follower.rotation.z).toBe(phase);
+	}
+});
 test("portrait is neck-mounted at anatomical scale", () => {
 	const { head } = portrait({ skin: "#995530", hair: "#291a17", curls: 70 });
 	const size = new Box3().setFromObject(head).getSize(new Vector3());

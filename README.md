@@ -24,13 +24,21 @@ npx skills add tayyab910629/Backend-Factory -g -a claude-code
 
 ## Ask in your own project
 
-Start a fresh agent session in the repository you want to understand. In Codex, try
+Open the repository in your assistant and start a fresh session. Paste the matching prompt into the chat.
+
+**Codex**
 
 ```text
 $backend-factory How does sign-in work here? Show me what happens when the session expires.
 ```
 
-In Claude Code, use `/backend-factory` followed by your question. Ask a follow-up to change the illustration or explore a different feature.
+**Claude Code**
+
+```text
+/backend-factory How does sign-in work here? Show me what happens when the session expires.
+```
+
+If the command is missing, run the Claude Code install command above and restart Claude Code. Ask a follow-up to change the illustration or explore a different feature.
 
 - **Trace the feature.** The agent reads relevant UI, handlers, business rules and tests across languages. Each source citation points to a file and line you can inspect.
 - **Try a different outcome.** Change a condition from the code and watch what changes on screen. The illustration models possible paths. Only recorded traces can establish what ran.
@@ -47,7 +55,7 @@ Ask “What happens when a product isn’t in the cache?” The agent finds the 
 
 *Illustrative design preview. Your project determines the scenes, controls and source references.*
 
-When your assistant has an authorized image tool, the skill creates artwork before building the interactive page. It keeps controls and data in code and uses Three.js for scenes you can rotate. Without an image tool, the agent can use local assets and procedural graphics. Image generation may have separate usage limits or costs.
+The guide turns code paths into working 3D machinery. Operate a mechanism, follow a request and see which records change. When an authorized image tool is available, the skill generates only the background using cues from your project. Otherwise it builds the setting in code. Image generation may have separate usage limits or costs.
 
 ## Optional developer tools
 
