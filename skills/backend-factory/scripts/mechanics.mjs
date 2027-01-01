@@ -30,13 +30,17 @@ export function studio(renderer, scene, center, radius) {
 	panel(0, 2, -5, 8, 1.4, 0xe8f4ff, 5);
 	panel(-1, 0.3, 4, 1.8, 4, 0x141a21, 1);
 	panel(4, 0.1, -1, 1.3, 4, 0x161b21, 1);
+	// A low strip and flags create a readable horizon across horizontal shafts.
+	panel(0, -0.72, 3.4, 8, 0.62, 0xe5f0ff, 2.9);
+	panel(0, -1.55, 3.4, 8, 0.94, 0x10161d, 1);
+	panel(0, 1.05, 3.55, 7, 0.34, 0xfff5e9, 3.4);
 	const env = pm.fromScene(room, 0.025);
 	room.dispose();
 	pm.dispose();
 	scene.environment = env.texture;
-	scene.environmentIntensity = 0.69;
+	scene.environmentIntensity = 0.57;
 	renderer.toneMapping = T.ACESFilmicToneMapping;
-	renderer.toneMappingExposure = 1.05;
+	renderer.toneMappingExposure = 0.98;
 	renderer.shadowMap.enabled = true;
 	renderer.shadowMap.type = T.PCFShadowMap;
 	const rig = new T.Group();
@@ -71,6 +75,121 @@ export function studio(renderer, scene, center, radius) {
 		if (scene.environment === env.texture) scene.environment = null;
 		env.dispose();
 	};
+}
+
+// A concentric bearing land with relief grooves and polished shoulder faces.
+// Local axis Z, centered, with both end faces at exactly +/- length/2.
+export function journal(radius, length, m) {
+	if (![radius, length].every((x) => Number.isFinite(x) && x > 0))
+		throw RangeError("Invalid journal dimensions");
+	const g = new T.Group(),
+		h = length / 2,
+		s = Math.min(radius * 0.12, length * 0.085);
+	function turn(points, metal) {
+		const geo = new T.LatheGeometry(
+			points.map(([r, z]) => new T.Vector2(r, z)),
+			48,
+		);
+		geo.rotateX(Math.PI / 2);
+		const part = new T.Mesh(geo, metal);
+		part.castShadow = part.receiveShadow = true;
+		g.add(part);
+	}
+	const edge = h - 2.4 * s;
+	turn(
+		[
+			[radius, -edge],
+			[radius, edge],
+		],
+		m.steel,
+	);
+	for (const side of [-1, 1]) {
+		function end(points, material) {
+			const profile = points.map(([dr, dz]) => [
+				radius + dr * s,
+				side * (h - dz * s),
+			]);
+			turn(side < 0 ? profile.reverse() : profile, material);
+		}
+		end(
+			[
+				[0, 2.4],
+				[-0.2, 2.2],
+				[-0.2, 1.7],
+				[0, 1.5],
+			],
+			m.graphite,
+		);
+		end(
+			[
+				[0, 1.5],
+				[0.75, 1.5],
+				[1, 1.25],
+				[1, 0.25],
+				[0.75, 0],
+			],
+			m.polished,
+		);
+		end(
+			[
+				[0.75, 0],
+				[-radius / s, 0],
+			],
+			m.cast,
+		);
+	}
+	return g;
+}
+
+// Counterbalanced web for any offset rotary linkage. The rotating shaft
+// sits at the origin and the offset pin is centered at (0, throwRadius, 0).
+export function balanceWeb(throwRadius, thickness, m) {
+	if (![throwRadius, thickness].every((x) => Number.isFinite(x) && x > 0))
+		throw RangeError("Invalid web dimensions");
+	const g = new T.Group(),
+		r = throwRadius,
+		t = thickness;
+	const outline = new T.Shape();
+	outline.moveTo(0.39 * r, r);
+	outline.absarc(0, r, 0.39 * r, 0, Math.PI, false);
+	outline.lineTo(-0.5 * r, 0);
+	outline.quadraticCurveTo(-0.52 * r, -0.19 * r, -0.84 * r, -0.54 * r);
+	outline.bezierCurveTo(
+		-0.6 * r,
+		-1.15 * r,
+		0.6 * r,
+		-1.15 * r,
+		0.84 * r,
+		-0.54 * r,
+	);
+	outline.quadraticCurveTo(0.52 * r, -0.19 * r, 0.5 * r, 0);
+	outline.closePath();
+	const b = Math.min(t * 0.14, r * 0.04);
+	const geo = new T.ExtrudeGeometry(outline, {
+		depth: t - 2 * b,
+		bevelSegments: 3,
+		bevelThickness: b,
+		bevelSize: b,
+		curveSegments: 18,
+	});
+	geo.translate(0, 0, b - t / 2);
+	const cheek = new T.Mesh(geo, [m.graphite, m.cast]);
+	cheek.castShadow = cheek.receiveShadow = true;
+	g.add(cheek);
+	// Flush machined thrust faces around both pin seats.
+	for (const [y, outer] of [
+		[0, 0.45],
+		[1, 0.34],
+	]) {
+		const face = new T.RingGeometry(0.28 * r, outer * r, 48);
+		for (const sign of [-1, 1]) {
+			const rim = new T.Mesh(face, m.polished);
+			rim.position.set(0, y * r, sign * (t * 0.5 + b * 0.01));
+			if (sign < 0) rim.rotation.y = Math.PI;
+			g.add(rim);
+		}
+	}
+	return g;
 }
 
 // Local crank rotates in XY. The slide moves along +Y. Drive from absolute simulation time.

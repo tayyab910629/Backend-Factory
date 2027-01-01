@@ -34,23 +34,17 @@ export function contactPatch(width, depth, opacity = 0.54) {
 export function studioFloor(
 	width,
 	depth,
-	{ shadow = 0.105, contact = 0.38 } = {},
+	{ shadow = 0.18, contact = 0.41 } = {},
 ) {
 	if (![width, depth].every((v) => Number.isFinite(v) && v > 0))
 		throw RangeError("Invalid footprint");
 	const group = new T.Group(),
 		scale = Math.max(width, depth);
-	const receiver = new T.Mesh(
-		new T.PlaneGeometry(scale * 12, scale * 12),
-		new T.ShadowMaterial({
-			opacity: shadow,
-			depthWrite: false,
-			color: 0x233043,
-		}),
-	);
-	receiver.rotation.x = -Math.PI / 2;
-	receiver.receiveShadow = true;
-	group.add(receiver);
+	// Broad penumbra opposite the key. Keep the sharp dynamic shadow map
+	// on the machinery itself, away from this seamless display surface.
+	const penumbra = contactPatch(width * 2.55, depth * 3.3, shadow);
+	penumbra.position.set(width * 0.08, 0, -depth * 0.14);
+	group.add(penumbra);
 	const n = 128,
 		data = new Uint8Array(n * n * 4);
 	for (let y = 0; y < n; y++)
@@ -257,8 +251,8 @@ export function finishes({ paint, accent, unit = 1 }) {
 			color,
 			metalness: 0.19,
 			roughness: 0.43,
-			clearcoat: 0.52,
-			clearcoatRoughness: 0.24,
+			clearcoat: 0.34,
+			clearcoatRoughness: 0.34,
 			roughnessMap: powder,
 			bumpMap: powder,
 			bumpScale: unit * 0.00045,

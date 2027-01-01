@@ -63,9 +63,24 @@ Use the following helpers from backend-factory/mechanics to bring the outer surf
 
 ## Product photography
 
-For standalone objects use studio with the actual center and bounding radius. Import studioFloor from backend-factory/mechanics. Add `const floor = studioFloor(width, depth)` to the scene at the center of the assembled support footprint, Y at its lowest contact. Dimensions are the base span along X and Z. This transparent receiver replaces the opaque bench and central contactPatch above. Use a luminous seamless backdrop behind it. For an open frame use smaller contacts at the feet. Do not stack dark shadows. Reposition or fade the contact shade (floor.children[1].material.opacity) when its support moves away. Keep the floor out of fit calculations.
+For standalone objects use studio with the actual center and bounding radius. Start with its calibrated illumination alone. Avoid extra ambient light washing out curved edges. Use a three-quarter view revealing both the working face and substantial side depth. Preserve color on top faces. If enamel reflects a white strip across most of the surface, adjust the camera, environment rotation or finish and check again.
+
+Import studioFloor from backend-factory/mechanics. Add `const floor = studioFloor(width, depth)` to the scene at the center of the assembled support footprint, Y at its lowest contact. Dimensions are the base span along X and Z. This two-layer soft shadow replaces the opaque bench and central contactPatch above. Use a luminous seamless backdrop behind it. For an open frame use smaller contacts at the feet. Do not enable receiveShadow on the floor. Reposition the floor when its support moves away. Keep the floor out of fit calculations.
 
 Use m.cast on textured structural faces, m.steel for satin machined surfaces and m.polished on narrow turned lips, bearing journals and chamfers. Place a real bevel between faces to catch moving highlights. Pair a bright machined edge with a darker inset or gasket. Keep a few large uninterrupted metal surfaces. Use graphite for contrast and restrained enamel as the focal color. Avoid flat gray primitives and bright white clipping. Check that a curved shaft reflects both a bright strip and dark surroundings, the floor shadow fades softly, and the back of the assembly stays readable at a second angle.
+
+### Camera audition and rotating detail
+
+Before settling on the opening view render at least three candidates at a common working phase. Try both ends of the long axis. For a horizontal mechanism start around 30–42 degrees off the working face and 17–26 degrees above it, adjusting to the object. Use orthographic or long-lens perspective. Judge the images for depth, clear overlaps, visible upper surfaces and the amount of useful information on the near end. Favor the end with a substantial working face showing its concentric connections. Avoid nearly frontal views that flatten the body into a rectangle or hide a transmission edge-on. Leave clearance around the full swept silhouette. Choose the best pose for opening and reset, with a separate reverse view and a close inspection of the drive. Retain the candidate images in the draft for review.
+
+On exposed rotary power paths, distinguish the continuous axis, offset pins, load-bearing webs, radiused counterweights, split bearing caps, paired fasteners, shoulders and thrust faces wherever physically present. Derive repeated positions from the shared station pitch and phase. Keep caps and bolt heads on their moving member. Show the narrow gaps and exactly where the polished bearing surfaces meet the dark cast body. A row of disks or straight slabs cannot explain a balanced offset drive. Inspect it mid-travel in close-up and with surrounding parts removed.
+
+Use these tools from backend-factory/mechanics when applicable. Both return centered groups with local axis +Z. Rotate the parent to match the model.
+
+- `journal(radius,length,m)` makes a turned bearing land with recessed relief grooves and polished shoulders. End faces are at ±length/2. Allow up to 1.12 times the radius for shoulder clearance.
+- `balanceWeb(throwRadius,thickness,m)` makes one beveled counterbalanced cheek. Main center at origin, offset pin center at (0,throwRadius,0). Use mirrored pairs straddling the moving link, join them with the actual pin, and connect adjacent sets through supported main journals. Rotate the complete set around the common axis with its own phase. Match pin radii to the seats (about 0.28 times throwRadius). Check clearances over a full turn.
+
+Keep metallic glints narrow. Let broad satin faces carry a gradient with a clear dark reflection between bright edges. Review a paused crop for clipped white top faces, missing bevels, featureless shaft ends and repeated flat highlights. Rotate scene.environmentRotation.y slightly to move a reflection off a critical face before increasing light levels.
 
 ## Precision assembly
 

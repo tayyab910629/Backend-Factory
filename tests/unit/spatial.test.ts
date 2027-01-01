@@ -45,11 +45,50 @@ test("spring stays seated and pipe fittings land on both ports", () => {
 });
 import {
 	assembly,
+	balanceWeb,
+	journal,
 	flange,
 	studioFloor,
 	gearPair,
 	sliderCrank,
 } from "../../skills/backend-factory/scripts/mechanics.mjs";
+
+test("turned bearings fit between paired webs at every phase", () => {
+	const m = finishes({ paint: 0xa36b17, accent: 0x113322 });
+	for (const scale of [0.1, 1, 4]) {
+		const length = scale * 0.8,
+			thickness = scale * 0.35;
+		const web = balanceWeb(scale, thickness, m);
+		const pair = new Object3D();
+		const pin = journal(0.28 * scale, length, m);
+		pin.position.y = scale;
+		pair.add(pin);
+		for (const sign of [-1, 1]) {
+			const cheek = web.clone();
+			cheek.position.z = (sign * (length + thickness)) / 2;
+			pair.add(cheek);
+			pair.updateMatrixWorld();
+			const box = new Box3().setFromObject(cheek.children[0]);
+			expect(sign < 0 ? box.max.z : box.min.z).toBeCloseTo(
+				(sign * length) / 2,
+				6,
+			);
+		}
+		for (let i = 0; i < 12; i++) {
+			pair.rotation.z = (i * Math.PI) / 6;
+			pair.updateMatrixWorld();
+			const bounds = new Box3().setFromObject(pin);
+			expect(bounds.max.z).toBeCloseTo(length / 2, 6);
+			expect(bounds.min.z).toBeCloseTo(-length / 2, 6);
+			expect(pin.getWorldPosition(new Vector3()).length()).toBeCloseTo(
+				scale,
+				6,
+			);
+		}
+	}
+	expect(() => journal(0, 1, m)).toThrow();
+	expect(() => balanceWeb(1, -1, m)).toThrow();
+});
 
 test("studio metals separate reflections and the contact shade fades to zero", () => {
 	const m = finishes({ paint: 0xb4321a, accent: 0xffcc00 });
@@ -57,7 +96,8 @@ test("studio metals separate reflections and the contact shade fades to zero", (
 	expect(m.steel.roughness).toBeLessThan(m.cast.roughness);
 	expect(m.cast.bumpMap).not.toBe(m.steel.bumpMap);
 	const [ground, shade] = studioFloor(3, 2).children;
-	expect(ground.receiveShadow).toBe(true);
+	expect(ground.receiveShadow).toBe(false);
+	expect(ground.position.x).toBeGreaterThan(0);
 	const material = (
 		shade as Mesh<
 			import("three").PlaneGeometry,
