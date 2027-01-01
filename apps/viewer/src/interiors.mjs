@@ -156,7 +156,22 @@ export function workstation({
 		y = b * 0.13;
 	box(g, 0, -b / 2 + 3, z, a * 0.48, 6, c * 0.4, alloy, 2);
 	box(g, 0, -b * 0.29, z - 5, a * 0.105, b * 0.41, 11, alloy, 3);
+	box(g, 0, y, z - 1, a + 2, h + 2, 10, alloy, 4);
 	box(g, 0, y, z, a, h, 11, dark, 5);
+	ball(g, 0, y + h * 0.47, z + 6, 1.5, 1.5, 0.8, "#415d72");
+	for (const side of [-1, 1])
+		for (let k = 0; k < 6; k++)
+			box(
+				g,
+				a * side * 0.34 + k * 3,
+				y - h * 0.47,
+				z + 5.6,
+				1.6,
+				1,
+				1,
+				"#071122",
+				0.4,
+			);
 	box(g, 0, y, z + 5, a - 8, h - 8, 3, panel, 2);
 	box(g, 0, y + h * 0.36, z + 7, a * 0.89, h * 0.083, 1, trim, 0.4);
 	for (let k = 0; k < 3; k++)
@@ -175,7 +190,28 @@ export function workstation({
 		legends.push({ g: tag, text });
 	}
 	for (let j = 0; j < 3; j++) {
-		const w = a * (0.7 - 0.13 * j);
+		const w = a * (0.59 - 0.11 * j);
+		ball(
+			g,
+			-a * 0.38,
+			y - h * (0.12 + j * 0.085),
+			z + 7.4,
+			1.9,
+			1.9,
+			0.6,
+			"#7ae4ce",
+		);
+		box(
+			g,
+			-a * 0.055,
+			y - h * (0.12 + j * 0.085),
+			z + 7,
+			a * 0.56,
+			h * 0.037,
+			0.4,
+			"#29415a",
+			0.2,
+		);
 		const line = box(
 			g,
 			0,
@@ -190,7 +226,23 @@ export function workstation({
 		motion.push((t) => {
 			const v = 0.03 + 0.97 * phase(t, 0.08 + j * 0.16, 0.4 + j * 0.16);
 			line.scale.x = v;
-			line.position.x = -a * 0.4 + (w * v) / 2;
+			line.position.x = -a * 0.335 + (w * v) / 2;
+		});
+	}
+	for (let i = 0; i < 24; i++) {
+		const angle = (i * Math.PI) / 12;
+		const dot = ball(
+			g,
+			a * 0.32 + Math.sin(angle) * h * 0.115,
+			y - h * (0.19 - Math.cos(angle) * 0.115),
+			z + 7.6,
+			1.9,
+			1.9,
+			0.7,
+			"#73efcf",
+		);
+		motion.push((t) => {
+			dot.visible = i < 24 * phase(t, 0.03, 0.93);
 		});
 	}
 	box(g, -a * 0.06, -b / 2 + 3, c * 0.265, a * 0.6, 6, c * 0.36, alloy, 2);
@@ -212,7 +264,7 @@ export function workstation({
 					-b / 2 + 7 - Math.max(0, Math.sin(t * 26 + k * 2 + j * 7) - 0.85) * 9;
 			});
 		}
-	ball(g, a * 0.36, -b / 2 + 5, c * 0.25, a * 0.055, 6, c * 0.13, alloy);
+	ball(g, a * 0.36, -b / 2 + 6, c * 0.25, a * 0.055, 6, c * 0.13, alloy);
 	sweep(
 		g,
 		[

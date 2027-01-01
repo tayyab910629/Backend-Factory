@@ -2,6 +2,66 @@ import assert from "node:assert/strict";
 import { runAgent, patch } from "../skills/backend-factory/scripts/agent.mjs";
 import { compile, proof } from "../skills/backend-factory/scripts/program.mjs";
 import { cleanScene } from "../skills/backend-factory/scripts/cinema.mjs";
+import { furnish } from "../apps/viewer/src/workspace.mjs";
+for (const kind of ["laptop", "workstation"]) {
+	const raw = cleanScene({
+		camera: [10, 20, 510, 0, 120, 6],
+		objects: [
+			{ kind, size: [206, 140, 110], at: [0, 95, 0], rot: [0, 13, 0] },
+			{
+				kind: "document",
+				at: [900, 400, 200],
+				size: [70, 98, 2],
+				rot: [0, 11, 30],
+				move: [90, 90, 70, 20, 0, 1, 0.1],
+			},
+			{ kind: "mug", at: [0, 170, 0], size: [40, 42, 40] },
+			{ kind: "plant", at: [0, 170, 0], size: [57, 86, 57] },
+		],
+	});
+	assert.equal(furnish({ ...raw, framing: "location" }).desk, undefined);
+	const arranged = furnish({ ...raw, framing: "detail" });
+	assert.equal(arranged.objects.length, 4);
+	const { width, depth, surface } = arranged.desk;
+	for (const t of [0, 0.5, 1]) {
+		const used = [];
+		for (const p of arranged.objects) {
+			const [x, y, z0] = p.at,
+				z = z0 + (p.move?.[2] || 0) * t;
+			const [w, d] = p.footprint;
+			assert.ok(
+				Math.abs(x) + w / 2 <= width / 2 && Math.abs(z) + d / 2 <= depth / 2,
+			);
+			assert.ok(
+				Math.abs(y - p.size[p.rot[0] === -90 ? 2 : 1] / 2 - surface) < 0.001,
+			);
+			for (const prev of used)
+				assert.ok(
+					Math.abs(prev.x - x) >= (prev.w + w) / 2 - 0.001 ||
+						Math.abs(prev.z - z) >= (prev.d + d) / 2 - 0.001,
+				);
+			used.push({ x, z, w, d });
+		}
+	}
+}
+const signalScene = cleanScene({
+	objects: [
+		{ kind: "rack", size: [90, 170, 80], at: [0, 90, -100] },
+		{ kind: "orb", material: "lit", size: [40, 40, 40], at: [0, 92, -40] },
+		{ kind: "ring", size: [88, 4, 1], at: [0, 92, -40] },
+	],
+});
+const signalRoom = furnish({ ...signalScene, framing: "location" });
+assert.equal(signalRoom.room, "server");
+assert.deepEqual(
+	signalRoom.objects.map((o) => o.kind),
+	["rack", "indicator"],
+);
+for (const item of signalRoom.objects)
+	assert.equal(item.at[1], item.size[1] / 2);
+assert.ok(
+	signalRoom.objects[1].at[2] - signalRoom.objects[1].size[2] / 2 > -60,
+);
 const proxy = { kind: "box", size: [210, 130, 84], at: [0, 65, 0] };
 const base = { ...proxy, size: [210, 6, 84] };
 const computer = { ...proxy, kind: "workstation", text: "Ready" };

@@ -1,3 +1,5 @@
+import { furnish } from "./workspace.mjs";
+import { makeDesk, accessory } from "./desk.mjs";
 import { interior, workstation } from "./interiors.mjs";
 import { handheld } from "./handheld.mjs";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -131,7 +133,16 @@ function newScene(spec, environment) {
 	});
 	world.background = sky;
 	world.environment = environment;
-	world.environmentIntensity = 0.44;
+	world.environmentIntensity = spec.desk ? 0.57 : 0.44;
+	if (spec.desk) {
+		const rim = new T.PointLight(
+			spec.room === "archive" ? "#ffbf79" : "#94deff",
+			92000,
+			680,
+			2,
+		);
+		add(world, rim, 170, 278, -134);
+	}
 	// Brushed floor tiles with a restrained satin reflection.
 	const stone = texture(512, 512, (g, w, h) => {
 		g.fillStyle = spec.floor;
@@ -188,7 +199,7 @@ function newScene(spec, environment) {
 	});
 	key.shadow.camera.updateProjectionMatrix();
 	key.shadow.mapSize.set(1024, 1024);
-	key.shadow.normalBias = 0.52;
+	key.shadow.normalBias = spec.desk ? 0.19 : 0.52;
 	key.shadow.bias = -0.00028;
 	key.shadow.radius = 3;
 	add(world, new T.DirectionalLight(0x98dfff, 3.5), 260, 420, -350);
@@ -533,6 +544,19 @@ function newScene(spec, environment) {
 	if (spec.actor && spec.display && spec.framing !== "handheld")
 		displayPanel(spec.actor, spec.display);
 	interior({ spec, world, group, box, mat, dark, alloy, sweep, ball, motion });
+	if (spec.desk)
+		makeDesk({
+			spec,
+			box,
+			world,
+			mat,
+			alloy,
+			dark,
+			texture,
+			T,
+			group,
+			contact,
+		});
 	const mounted = [];
 	for (const item of spec.objects) {
 		const { kind, at, size, color, rot, material, text, move } = item;
@@ -564,14 +588,85 @@ function newScene(spec, environment) {
 			}
 		}
 		const g = group(world, ...origin);
-		mounted.push(g);
+		if (!item.footprint) mounted.push(g);
 		if (kind !== "label") solids.push(g);
 		const m = mat(
 			color,
 			material === "metal" ? 0.57 : 0,
 			material === "gloss" ? 0.18 : 0.48,
 		);
-		if (kind === "workstation") {
+		if (["plant", "mug", "notebook", "lamp"].includes(kind)) {
+			accessory({
+				kind,
+				g,
+				a,
+				b,
+				c,
+				box,
+				ball,
+				rod,
+				cylinder,
+				sweep,
+				mat,
+				m,
+				alloy,
+				dark,
+				vec,
+				T,
+				add,
+			});
+		} else if (kind === "indicator") {
+			const pole = group(g, 0, -b / 2, 0),
+				r = a / 2;
+			cylinder(pole, 0, b * 0.045, 0, r * 0.92, r, b * 0.09, dark);
+			cylinder(pole, 0, b * 0.1, 0, r * 0.78, r * 0.8, b * 0.06, alloy);
+			cylinder(pole, 0, b * 0.4, 0, r * 0.32, r * 0.4, b * 0.57, dark);
+			for (let j = 0; j < 6; j++)
+				cylinder(
+					pole,
+					0,
+					b * (0.17 + 0.068 * j),
+					0,
+					r * 0.41,
+					r * 0.41,
+					b * 0.018,
+					alloy,
+				);
+			cylinder(pole, 0, b * 0.64, 0, r * 0.8, r * 0.53, b * 0.14, alloy);
+			const lens = mat(color, 0.14, 0.18).clone();
+			lens.emissive.set(color);
+			cylinder(pole, 0, b * 0.83, 0, r * 0.73, r * 0.73, b * 0.28, lens);
+			for (let k = 0; k < 8; k++) {
+				const angle = (k * Math.PI) / 4;
+				cylinder(
+					pole,
+					r * 0.75 * Math.cos(angle),
+					b * 0.83,
+					r * 0.75 * Math.sin(angle),
+					1.6,
+					1.6,
+					b * 0.29,
+					dark,
+				);
+			}
+			for (const f of [0.705, 0.95])
+				cylinder(pole, 0, b * f, 0, r * 0.82, r * 0.82, b * 0.047, dark);
+			cylinder(pole, 0, b * 0.975, 0, r * 0.54, r * 0.77, b * 0.05, alloy);
+			const glow = add(
+				pole,
+				new T.PointLight(color, 0, a * 2.8, 2),
+				0,
+				b * 0.84,
+				r * 0.79,
+			);
+			motion.push((t) => {
+				const level =
+					phase(t, item.signal?.[4] ?? 0.12, item.signal?.[5] ?? 0.58) *
+					(0.76 + 0.24 * Math.sin(t * 20));
+				lens.emissiveIntensity = level;
+				glow.intensity = a * a * level;
+			});
+		} else if (kind === "workstation") {
 			workstation({
 				g,
 				a,
@@ -611,7 +706,25 @@ function newScene(spec, environment) {
 			const lid = group(base, 0, 8, -c * 0.45);
 			lid.rotation.x = -0.14;
 			box(lid, 0, b / 2, 0, a, b, 7, dark, 3);
-			box(lid, 0, b / 2, 4, a * 0.93, b * 0.89, 2, color, 1);
+			box(lid, 0, b / 2, 4, a * 0.93, b * 0.89, 2, "#10253c", 1);
+			box(lid, 0, b * 0.85, 5.3, a * 0.86, b * 0.064, 0.5, m, 0.1);
+			for (let j = 0; j < 3; j++)
+				ball(lid, -a * 0.39 + j * 4, b * 0.85, 5.7, 1.2, 1.2, 0.5, "#fff1cb");
+			const load = box(
+				lid,
+				0,
+				b * 0.14,
+				5.3,
+				a * 0.74,
+				b * 0.031,
+				0.5,
+				"#62dbbf",
+				0.2,
+			);
+			motion.push((t) => {
+				load.scale.x = 0.02 + 0.98 * phase(t, 0.1, 0.83);
+				load.position.x = -a * 0.37 * (1 - load.scale.x);
+			});
 			if (text)
 				legends.push({
 					g: inscription(
@@ -771,7 +884,7 @@ function newScene(spec, environment) {
 		}
 		if (at[1] - b / 2 < 5 && at[1] > 1 && a < 500)
 			contact(world, at[0], at[2], a * 1.8, c * 1.8);
-		g.rotation.set(...rot.map((r) => r * deg));
+		g.rotation.set(...rot.map((r) => r * deg), item.footprint ? "YXZ" : "XYZ");
 		if (move)
 			motion.push((t) => {
 				const [x, y, z, spin, begin, end, minScale] = move;
@@ -1036,13 +1149,15 @@ window.createCinema = function (img) {
 	return (spec, t) => {
 		if (last !== spec) {
 			current?.dispose();
-			current = newScene(spec, env.texture);
+			const arranged = furnish(spec);
+			current = newScene(arranged, env.texture);
+			current.camera = arranged.camera;
 			last = spec;
 			manual = false;
 		}
 		current.update(t);
 		if (!manual) {
-			const [yaw, pitch, span, x, y, orbit] = spec.camera;
+			const [yaw, pitch, span, x, y, orbit] = current.camera;
 			const a = (yaw + orbit * (ease(t) - 0.5)) * deg,
 				b = pitch * deg;
 			const radius =
