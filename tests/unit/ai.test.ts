@@ -1,5 +1,33 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { answer, evidence } from "../../apps/cli/src/ai";
+import { answer, evidence, cloudModels } from "../../apps/cli/src/ai";
+test.each(["openai", "claude"])(
+	"%s model discovery sends no question or source",
+	async (provider) => {
+		const api = vi
+			.fn()
+			.mockResolvedValueOnce(
+				Response.json({ data: [{ id: "text-model" }, { id: "image-model" }] }),
+			);
+		vi.stubGlobal("fetch", api);
+		await expect(
+			cloudModels({ provider, key: "test-key", query: "private" }),
+		).rejects.toThrow();
+		expect(api).not.toHaveBeenCalled();
+		expect(await cloudModels({ provider, key: "test-key" })).toEqual([
+			"text-model",
+		]);
+		const [url, options] = api.mock.calls[0];
+		expect(new URL(url).host).toBe(
+			provider === "openai" ? "api.openai.com" : "api.anthropic.com",
+		);
+		expect(url).not.toContain("test-key");
+		expect(options.body).toBeUndefined();
+		expect(options.redirect).toBe("error");
+		expect(
+			options.headers[provider === "openai" ? "authorization" : "x-api-key"],
+		).toContain("test-key");
+	},
+);
 const project = {
 	name: "Test",
 	files: 1,
@@ -37,6 +65,12 @@ test.each(["claude", "openai"] as const)(
 		vi.stubGlobal("fetch", api);
 		await expect(answer(project, request)).rejects.toThrow(/confirm/);
 		expect(api).not.toHaveBeenCalled();
+		const wrap = (text: string) =>
+			Response.json(
+				provider === "claude"
+					? { content: [{ type: "text", text }] }
+					: { output: [{ content: [{ type: "output_text", text }] }] },
+			);
 		const result = (source: string) => {
 			const text = JSON.stringify({
 				summary: "Order flow",
@@ -45,27 +79,58 @@ test.each(["claude", "openai"] as const)(
 						title: "Create",
 						detail: "Submit the order",
 						action: "input",
-						scene: {
-							setting: "warehouse",
-							subject: "parcel",alternative:"printer",
-							item: "letter",
-							motion: "issue",
-							inscription: "Pickup",
-						},
+						scene: "A piece of mail drops into a tray, ringing a bell",
 						source,
 					},
 				],
 			});
-			return Response.json(
-				provider === "claude"
-					? { content: [{ type: "text", text }] }
-					: { output: [{ content: [{ type: "output_text", text }] }] },
-			);
+			return wrap(text);
 		};
 		const data = evidence(project, query);
 		expect(data[0].conditional).toEqual(["saveOrder"]);
-		api.mockResolvedValueOnce(result(data[0].id));
+		api.mockResolvedValueOnce(result(data[0].id)).mockResolvedValueOnce(
+			wrap(
+				JSON.stringify({
+					layers: [
+						{
+							svg: '<rect width="100" height="70" fill="url(#ivory)"/>',
+							motion: "still",
+							dx: 0,
+							dy: 0,
+							delay: 0,
+							duration: 0,
+						},
+						{
+							svg: '<path d="M20 40 Q40 65 85 40" stroke="#204065"/>',
+							motion: "reach",
+							dx: 35,
+							dy: 40,
+							delay: 0,
+							duration: 1.5,
+						},
+						{
+							svg: '<circle cx="60" cy="60" r="12"/>',
+							motion: "pulse",
+							dx: 0,
+							dy: 0,
+							delay: 0.5,
+							duration: 0.6,
+						},
+						{
+							svg: '<text x="30" y="60">Done</text>',
+							motion: "reveal",
+							dx: 0,
+							dy: 0,
+							delay: 0.6,
+							duration: 0.8,
+						},
+					],
+				}),
+			),
+		);
 		const reply = await answer(project, { ...request, consent: true });
+		expect(api.mock.calls[1][1].body).not.toContain("src/orders.ts");
+		expect(reply.storyboard[0]).toContain("Q40 65 85 40");
 		expect(reply.html).toContain("src/orders.ts:15");
 		expect(JSON.stringify(reply)).not.toContain(key);
 		const [url, opts] = api.mock.calls[0];
@@ -101,4 +166,41 @@ test("unrelated questions and remote Ollama aliases cannot send metadata", async
 	).rejects.toThrow(/Remote/);
 	expect(api).toHaveBeenCalledTimes(2);
 	expect(api.mock.calls[1][1].body).not.toContain("orders");
+});
+
+test("nested UI handlers expose constrained actions without arbitrary argument text", async () => {
+	const { discover } = await import("../../apps/cli/src/discover");
+	const fs = await import("node:fs");
+	const dir = fs.mkdtempSync(
+		(await import("node:os")).tmpdir() + "/bf-ui-test-",
+	);
+	const file = dir + "/order.tsx";
+	try {
+		fs.writeFileSync(
+			file,
+			`export function Orders(){
+ return useMemo(()=>{
+ const selectOrder=(item)=>{
+ if(!item.hasSpace) return setWarning("confidential text");
+ setMethod("pickup");
+ fetchOrderQuote(item.id);
+ }
+ return <button onClick={selectOrder}>Review</button>;
+ },[])
+}`,
+		);
+		const records = evidence(discover(dir, true), "select order");
+		const handler = records.find((r) => r.method === "selectOrder");
+		expect(handler?.uiSignals).toEqual(
+			expect.arrayContaining([
+				"hasSpace",
+				"setMethod(pickup)",
+				"fetchOrderQuote",
+			]),
+		);
+		expect(JSON.stringify(records)).not.toContain("confidential text");
+	} finally {
+		fs.unlinkSync(file);
+		fs.rmdirSync(dir);
+	}
 });

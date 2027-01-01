@@ -2,23 +2,42 @@ import { test, expect } from "@playwright/test";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import {
-	subjects,
-	items,
-	motions,
-	settings,
-} from "../../dist/apps/cli/src/answerGuide";
 
 test("model-directed scenes play offline with isolated source inspection", async ({
 	page,
 }, info) => {
-	const scenes = subjects.map((subject: string, i: number) => ({
-		subject,
-		item: items[i % items.length],
-		motion: motions[i % motions.length],
-		setting: settings[i % settings.length],
-		inscription: "<unsafe>&",
-	}));
+	const scenes = [
+		JSON.stringify({
+			layers: [
+				{
+					svg: '<rect width="450" height="220" fill="url(#ivory)" onclick="attack()"/>',
+					motion: "still",
+					dx: 0,
+					dy: 0,
+					delay: 0,
+					duration: 0,
+				},
+				{
+					svg: '<g><path d="M0 30 Q40 150 200 240" stroke="url(https://invalid.example)" fill="#3fc"/></g>',
+					motion: "reach",
+					dx: 90,
+					dy: 24,
+					delay: 0.1,
+					duration: 1.6,
+				},
+				{
+					svg: '<text x="80" y="45">A &amp; B</text>',
+					motion: "reveal",
+					dx: 0,
+					dy: 0,
+					delay: 0.9,
+					duration: 1,
+				},
+			],
+		}),
+		"B 0 0 0 170 100 20 #256455; M 50 40 0 30 0; S 0 0 45 25 #3311aa; T 0 0 70 12 #ffffee <unsafe>&",
+		"D 0 0 0 110 14 #ffcc77; M 0 -45 20 0 0.1; L -80 10 14 80 10 14 10 #223344; M 0 10 15 10 0.6; B 0 0 24 90 30 6 #339966",
+	];
 	const nodes = scenes.map((_: unknown, i: number) => ({
 		method: "run" + i,
 		name: "Step " + i,
@@ -63,6 +82,18 @@ test("model-directed scenes play offline with isolated source inspection", async
 		const uri = await img.getAttribute("src");
 		const svg = Buffer.from(uri!.split(",")[1], "base64").toString();
 		expect(svg).toContain("@keyframes");
+		expect(svg).not.toMatch(/attack\(|invalid\.example/);
+		if (svg.includes("Q40 150")) {
+			await page.getByRole("slider").fill("50");
+			await expect
+				.poll(async () =>
+					Buffer.from(
+						(await img.getAttribute("src"))!.split(",")[1],
+						"base64",
+					).toString(),
+				)
+				.toContain("animation-play-state:paused");
+		}
 		frames.add(svg.replace(/<title>.*?<\/title>|<!--\d+-->/g, ""));
 		await page.getByText("Close-up", { exact: true }).click();
 		await img.evaluate((i: HTMLImageElement) => i.decode());

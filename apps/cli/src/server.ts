@@ -87,9 +87,15 @@ export async function start(
 	if (project) {
 		ui.get("/api/project", async () => project);
 		if (project.ai) {
-			const { answer, request, AIError, localModels, evidence } = await import(
-				"./ai"
-			);
+			const {
+				answer,
+				request,
+				AIError,
+				localModels,
+				cloudModels,
+				providerKeys,
+				evidence,
+			} = await import("./ai");
 			let busy = false;
 			// Keep only the last few private previews. Never serve source or generated code.
 			const previews = new Map<string, string>();
@@ -107,6 +113,22 @@ export async function start(
 						"sandbox allow-scripts; default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
 					)
 					.send(html);
+			});
+			ui.get("/api/ai/config", async () => {
+				const keys = providerKeys();
+				return { openai: !!keys.openai, claude: !!keys.claude };
+			});
+			ui.post("/api/ai/models", async (req, res) => {
+				try {
+					return { models: await cloudModels(req.body) };
+				} catch (e) {
+					return res.code(502).send({
+						error:
+							e instanceof AIError
+								? e.message
+								: "Model list unavailable. Enter a model ID.",
+					});
+				}
 			});
 			ui.get("/api/ai/models", async (_, res) => {
 				try {
@@ -134,21 +156,53 @@ export async function start(
 				busy = true;
 				const abort = new AbortController();
 				res.raw.once("close", () => abort.abort());
+				const streaming = req.headers.accept === "application/x-ndjson";
+				if (streaming) {
+					res.hijack();
+					for (const [name, value] of Object.entries(res.getHeaders()))
+						if (value !== undefined) res.raw.setHeader(name, value);
+					res.raw.setHeader("content-type", "application/x-ndjson");
+					res.raw.flushHeaders();
+				}
+				const send = (data: object) => {
+					if (streaming && !res.raw.destroyed)
+						res.raw.write(JSON.stringify(data) + "\n");
+				};
+				const heartbeat = streaming
+					? setInterval(() => send({ alive: true }), 15000)
+					: null;
 				try {
-					const result = await answer(project, data.data, abort.signal);
+					if (
+						data.data.provider !== "ollama" &&
+						!data.data.key &&
+						data.data.consent
+					)
+						data.data.key = providerKeys()[data.data.provider];
+					const result = await answer(
+						project,
+						data.data,
+						abort.signal,
+						(message) => send({ progress: message }),
+					);
 					const id = secret();
 					if (previews.size >= 3)
 						previews.delete(previews.keys().next().value!);
 					previews.set(id, result.html);
-					return { ...result, previewUrl: "/api/ai/preview/" + id };
+					const payload = { ...result, previewUrl: "/api/ai/preview/" + id };
+					if (!streaming) return payload;
+					send({ result: payload });
 				} catch (e) {
-					return res.code(502).send({
+					const problem = {
 						error:
 							e instanceof AIError
 								? e.message
 								: "Unable to read the provider response.",
-					});
+					};
+					if (!streaming) return res.code(502).send(problem);
+					send(problem);
 				} finally {
+					if (heartbeat) clearInterval(heartbeat);
+					if (streaming) res.raw.end();
 					busy = false;
 				}
 			});

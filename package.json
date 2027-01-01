@@ -15,6 +15,7 @@
 		"backend-factory": "dist/apps/cli/src/index.js"
 	},
 	"files": [
+		".env.example",
 		"skills/backend-factory",
 		"dist/ui",
 "dist/apps/cli",

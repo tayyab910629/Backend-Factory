@@ -34,6 +34,9 @@ for (const file of [
 
 for (const file of [
 	"dist/ui/index.html",
+	".env.example",
+	"skills/backend-factory/scripts/drawing.mjs",
+	"skills/backend-factory/scripts/vector.mjs",
 	"skills/backend-factory/SKILL.md",
 	"skills/backend-factory/scripts/render.mjs",
 	"skills/backend-factory/scripts/guide.html",

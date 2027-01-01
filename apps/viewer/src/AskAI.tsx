@@ -9,13 +9,40 @@ type Answer = {
 	html?: string;
 	previewUrl?: string;
 };
-async function post(path: string, body: object, signal?: AbortSignal) {
+async function post(
+	path: string,
+	body: object,
+	signal?: AbortSignal,
+	progress?: (message: string) => void,
+) {
 	const r = await fetch("/api/ai/" + path, {
 		method: "POST",
-		headers: { "content-type": "application/json" },
+		headers: {
+			"content-type": "application/json",
+			accept: progress ? "application/x-ndjson" : "application/json",
+		},
 		body: JSON.stringify(body),
 		signal,
 	});
+	if (
+		r.body &&
+		r.headers.get("content-type")?.includes("application/x-ndjson")
+	) {
+		const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+		let buffer = "";
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) throw Error("Walkthrough generation was interrupted.");
+			const lines = (buffer + value).split("\n");
+			buffer = lines.pop()!;
+			for (const line of lines) {
+				const event = JSON.parse(line);
+				if (event.error) throw Error(event.error);
+				if (event.progress) progress?.(event.progress);
+				if (event.result) return event.result;
+			}
+		}
+	}
 	const data = await r.json();
 	if (!r.ok) throw Error(data.error || "Request failed");
 	return data;
@@ -35,9 +62,12 @@ export function AskAI({
 		[provider, choose] = useState("ollama"),
 		[model, setModel] = useState(""),
 		[key, setKey] = useState(""),
+		[configured, setConfigured] = useState<Record<string, boolean>>({}),
+		[cloud, setCloud] = useState<string[]>([]),
 		[models, list] = useState<string[]>([]),
 		[error, fail] = useState(""),
 		[result, setResult] = useState<Answer>(),
+		[progress, setProgress] = useState(""),
 		[busy, setBusy] = useState(false),
 		[preview, setPreview] = useState(""),
 		[consent, allow] = useState(false);
@@ -45,7 +75,19 @@ export function AskAI({
 	const story = useRef<HTMLDialogElement>(null);
 	const [refresh, update] = useState(0);
 	useEffect(() => {
-		if (!local || !refresh) return;
+		if (!local) {
+			const c = new AbortController();
+			fetch("/api/ai/config", { signal: c.signal })
+				.then((r) => r.json())
+				.then((data) => {
+					if (!c.signal.aborted) setConfigured(data);
+				})
+				.catch(() => {
+					if (!c.signal.aborted) setConfigured({});
+				});
+			return () => c.abort();
+		}
+		if (!refresh) return;
 		const c = new AbortController();
 		fetch("/api/ai/models", { signal: c.signal })
 			.then((r) => r.json())
@@ -77,12 +119,35 @@ export function AskAI({
 		active.current = null;
 		setBusy(false);
 	}
+	async function loadModels() {
+		const c = new AbortController();
+		active.current = c;
+		clear();
+		setBusy(true);
+		setProgress("Loading models…");
+		try {
+			const data = await post("models", { provider, key }, c.signal);
+			if (!c.signal.aborted) {
+				setCloud(data.models);
+				setModel((m) => (data.models.includes(m) ? m : ""));
+			}
+		} catch (e) {
+			if (!c.signal.aborted)
+				fail(e instanceof Error ? e.message : "Cannot load models.");
+		} finally {
+			if (active.current === c) {
+				active.current = null;
+				setBusy(false);
+			}
+		}
+	}
 	async function submit() {
 		if (!query.trim() || busy) return;
 		const c = new AbortController();
 		active.current = c;
 		if (!local && preview) allow(false);
 		setBusy(true);
+		setProgress("");
 		fail("");
 		try {
 			if (!local && !preview) {
@@ -97,6 +162,9 @@ export function AskAI({
 				"ask",
 				{ query, provider, model, key: local ? undefined : key, consent },
 				c.signal,
+				(message) => {
+					if (!c.signal.aborted) setProgress(message);
+				},
 			);
 			if (!c.signal.aborted) {
 				setResult(answer);
@@ -122,7 +190,7 @@ export function AskAI({
 			setQuery(question);
 		}
 		ref.current?.showModal();
-		if (local) update((v) => v + 1);
+		update((v) => v + 1);
 	};
 	return (
 		<>
@@ -141,6 +209,7 @@ export function AskAI({
 				onClose={() => {
 					cancel();
 					setKey("");
+					setCloud([]);
 					allow(false);
 				}}
 			>
@@ -167,6 +236,7 @@ export function AskAI({
 										choose(e.target.value);
 										setModel("");
 										setKey("");
+										setCloud([]);
 										clear();
 									}}
 								>
@@ -177,20 +247,28 @@ export function AskAI({
 							</label>
 							<label>
 								Model
-								{local ? (
+								{local || cloud.length ? (
 									<select
+										aria-label="Model"
+										required
 										value={model}
 										onChange={(e) => {
 											setModel(e.target.value);
 											clear();
 										}}
 									>
-										{models.map((n) => (
+										{!local && (
+											<option disabled value="">
+												Select a model
+											</option>
+										)}
+										{(local ? models : cloud).map((n) => (
 											<option key={n}>{n}</option>
 										))}
 									</select>
 								) : (
 									<input
+										aria-label="Model"
 										required
 										autoComplete="off"
 										placeholder="Enter API model ID"
@@ -215,10 +293,44 @@ export function AskAI({
 									type="password"
 									autoComplete="off"
 									value={key}
-									onChange={(e) => setKey(e.target.value)}
-									placeholder="Cleared when you close this panel"
+									onChange={(e) => {
+										setKey(e.target.value);
+										setCloud([]);
+										clear();
+									}}
+									placeholder={
+										configured[provider]
+											? "Using server key · paste to override"
+											: "Paste a key or save it in BackendFactory’s .env"
+									}
 								/>
 							</label>
+						)}
+						{!local && (
+							<div className="askRow">
+								<button
+									type="button"
+									disabled={!key.trim() && !configured[provider]}
+									onClick={loadModels}
+								>
+									Load models
+								</button>
+								{cloud.length > 0 && (
+									<button
+										type="button"
+										onClick={() => {
+											setCloud([]);
+											clear();
+										}}
+									>
+										Enter model ID
+									</button>
+								)}
+								<small>
+									Lists models using your key only. Choose a text model with
+									JSON support.
+								</small>
+							</div>
 						)}
 						<label>
 							Question
@@ -237,7 +349,7 @@ export function AskAI({
 						<p>
 							{local
 								? "Runs locally using method names, call relationships and selected state fields. No API key needed."
-								: "Review the question and code metadata before sending. Cloud usage may cost money. The key is used for this request and kept in memory only."}
+								: "Review the question and code metadata before sending. One planning request and up to six illustration requests may incur charges. Only the plan uses code metadata. Keys entered here clear when you close this panel."}
 						</p>
 						{!local && preview && (
 							<>
@@ -251,14 +363,17 @@ export function AskAI({
 										checked={consent}
 										onChange={(e) => allow(e.target.checked)}
 									/>
-									Send these details to {provider} for this question
+									Send these details to {provider} and generate the
+									illustrations
 								</label>
 							</>
 						)}
 					</fieldset>
 					{busy ? (
 						<div className="askRow">
-							<span role="status">Working with {model}…</span>
+							<span role="status">
+								{progress || "Working with " + model + "…"}
+							</span>
 							<button type="button" onClick={cancel}>
 								Cancel
 							</button>
@@ -269,7 +384,9 @@ export function AskAI({
 							disabled={
 								!query.trim() ||
 								!model.trim() ||
-								(!local && !!preview && (!consent || !key.trim()))
+								(!local &&
+									!!preview &&
+									(!consent || (!key.trim() && !configured[provider])))
 							}
 						>
 							{local

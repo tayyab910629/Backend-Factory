@@ -3,6 +3,7 @@ import path from "node:path";
 import ts from "typescript";
 import type { Project, Station } from "../../../packages/core/src/map";
 // Optional structural evidence stays on the server, separate from the public map.
+export const interactions = new WeakMap<object, string[]>();
 export const signals = new WeakMap<object, string[]>();
 const kinds: Record<string, string> = {
 	pg: "store",
@@ -277,7 +278,11 @@ export function discover(root = process.cwd(), explain = false): Project {
 							: undefined;
 					const identifier =
 						route || (id && ts.isIdentifier(id) ? clean(id.text) : undefined);
-					if (!identifier) return;
+					const ui = explain && /\.[jt]sx$/.test(file);
+					if (!identifier) {
+						if (ui) ts.forEachChild(n.body, inspect);
+						return;
+					}
 					const methods = (node.methods ??= []);
 					if (methods.length >= 300) return;
 					const calls: { name: string; line: number; branch?: string }[] = [];
@@ -411,6 +416,57 @@ export function discover(root = process.cwd(), explain = false): Project {
 						}
 					}
 					collect(n.body);
+					if (ui) {
+						const events = new Set<string>();
+						function scanUI(c: ts.Node) {
+							if (events.size >= 45) return;
+							if (
+								ts.isFunctionLike(c) &&
+								(c.name || ts.isVariableDeclaration(c.parent))
+							)
+								return;
+							if (
+								ts.isCallExpression(c) &&
+								ts.isIdentifier(c.expression) &&
+								/^(set|on|fetch|start|submit|confirm|retry|handle|select|open)[A-Z]/.test(
+									c.expression.text,
+								)
+							) {
+								const arg = c.arguments[0];
+								events.add(
+									c.expression.text +
+										(arg &&
+										ts.isStringLiteral(arg) &&
+										/^[a-z-]{1,20}$/.test(arg.text)
+											? "(" + arg.text + ")"
+											: ""),
+								);
+							}
+							if (ts.isConditionalExpression(c))
+								for (const side of [c.whenTrue, c.whenFalse])
+									if (ts.isIdentifier(side)) events.add(side.text);
+							if (
+								ts.isPropertyAccessExpression(c) &&
+								/^(has|is|can|selected|active|checkout|payment|response)[A-Z]/.test(
+									c.name.text,
+								)
+							)
+								events.add(c.name.text);
+							if (
+								ts.isBinaryExpression(c) &&
+								c.operatorToken.kind ===
+									ts.SyntaxKind.EqualsEqualsEqualsToken &&
+								ts.isIdentifier(c.left) &&
+								ts.isStringLiteral(c.right) &&
+								/^[a-z-]{1,20}$/.test(c.right.text)
+							)
+								events.add(c.left.text + "=" + c.right.text);
+							ts.forEachChild(c, scanUI);
+						}
+						scanUI(n.body);
+						if (events.size) interactions.set(calls, [...events]);
+						ts.forEachChild(n.body, inspect);
+					}
 					const endpoint =
 						!!route ||
 						(ts.canHaveDecorators(n) &&

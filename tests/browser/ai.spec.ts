@@ -21,7 +21,12 @@ test("cloud preview stays local and keys clear between providers", async ({
 	});
 	try {
 		await page.route("**/api/ai/models", (r) =>
-			r.fulfill({ json: { models: ["local"] } }),
+			r.fulfill({
+				json: {
+					models:
+						r.request().method() === "POST" ? ["text-1", "text-2"] : ["local"],
+				},
+			}),
 		);
 		let sends = 0;
 		await page.route("**/api/ai/ask", (r) => {
@@ -33,6 +38,14 @@ test("cloud preview stays local and keys clear between providers", async ({
 		const dialog = page.locator("dialog.askPanel");
 		await dialog.getByLabel("Provider", { exact: true }).selectOption("claude");
 		await dialog.getByLabel("API key").fill("test-key");
+		await dialog.getByText("Load models").click();
+		await dialog
+			.getByRole("combobox", { name: "Model", exact: true })
+			.selectOption("text-2");
+		await expect(dialog.getByLabel("Model", { exact: true })).toHaveValue(
+			"text-2",
+		);
+		await dialog.getByText("Enter model ID").click();
 		await dialog.getByLabel("Model", { exact: true }).fill("test");
 		await dialog.locator("textarea").fill("how do orders work?");
 		await dialog.getByText("Review request").click();

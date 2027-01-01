@@ -12,60 +12,22 @@ const section = readFileSync(path.join(base, "SKILL.md"), "utf8")
 	?.split("## Build the guide")[0];
 if (!section?.trim())
 	throw Error("Missing BackendFactory storyboard instructions");
-export const subjects = [
-	"person",
-	"phone",
-	"terminal",
-	"ledger",
-	"vault",
-	"parcel",
-	"printer",
-	"lock",
-	"archive",
-	"laptop",
-	"mailbox",
-] as const;
-export const settings = [
-	"pitch",
-	"office",
-	"counter",
-	"warehouse",
-	"studio",
-	"garden",
-] as const;
-export const items = [
-	"card",
-	"coins",
-	"receipt",
-	"ticket",
-	"letter",
-	"key",
-	"package",
-	"phone",
-	"ball",
-	"folder",
-] as const;
-export const motions = [
-	"present",
-	"deliver",
-	"issue",
-	"reject",
-	"collect",
-] as const;
-export const direction =
-	section +
-	"Use the permitted object vocabulary supplied with the request. Pitch is a sports field. Studio is a tight close-up. Keep the environment coherent across related steps.";
-type Scene = {
-	setting: (typeof settings)[number];
-	subject: (typeof subjects)[number];
-	item: (typeof items)[number];
-	motion: (typeof motions)[number];
-	inscription: string;
-};
+export const [direction, illustration] = section.split(
+	"## Illustrated motion mode",
+);
+export const [staging, vectorDirection] = illustration.split(
+	"### Vector direction",
+);
+export function checkVector(value: unknown) {
+	return require(path.join(base, "scripts/vector.mjs")).validate(value);
+}
+export function checkDrawing(script: string) {
+	require(path.join(base, "scripts/drawing.mjs")).parse(script);
+}
 export function answerGuide(
 	journey: Journey,
 	summary: string,
-	scenes: Scene[],
+	scenes: string[],
 	limited: boolean,
 	rows: {
 		file: string;
@@ -75,7 +37,7 @@ export function answerGuide(
 		writes?: string[];
 	}[],
 ) {
-	const { illustrate } = require(path.join(base, "scripts/storyboard.mjs"));
+	const { illustrate } = require(path.join(base, "scripts/drawing.mjs"));
 	const { buildGuide } = require(path.join(base, "scripts/render.mjs"));
 	const { review } = require(path.join(base, "scripts/review.mjs"));
 	const steps = journey.nodes.map((node, i) => {
@@ -90,7 +52,10 @@ export function answerGuide(
 			: ref.calls.length
 				? "Calls found · " + ref.calls.slice(0, 4).join(" · ")
 				: node.method;
-		const art = illustrate(scenes[i], node.name, i, {
+		const draw = scenes[i].startsWith("{")
+			? require(path.join(base, "scripts/vector.mjs")).illustrate
+			: illustrate;
+		const art = draw(scenes[i], node.name, i, {
 			...ref,
 			evidence: facts.slice(0, 235),
 		});
