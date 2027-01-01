@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { proof } from "./program.mjs";
+import { proof, compile } from "./program.mjs";
 const instructions = readFileSync(
 	new URL("../references/agent.md", import.meta.url),
 	"utf8",
@@ -7,8 +7,7 @@ const instructions = readFileSync(
 const [, planning, draw, review] = instructions.split(
 	/^## (?:Plan|Draw|Review)\r?$/m,
 );
-const str = { type: "string" },
-	integer = { type: "integer" };
+const str = { type: "string" };
 const object = (properties) => ({
 	type: "object",
 	additionalProperties: false,
@@ -18,22 +17,28 @@ const object = (properties) => ({
 const list = (items, maxItems) => ({ type: "array", items, maxItems });
 const json = (s) => JSON.parse(s.trim().replace(/^```(json)?\s*|```$/gi, ""));
 export function patch(program, edits) {
-	const lines = program.split("\n");
-	let limit = lines.length + 1;
-	for (const { from, to, code } of [...edits].sort((a, b) => b.from - a.from)) {
-		if (
-			!Number.isInteger(from) ||
-			!Number.isInteger(to) ||
-			from < 1 ||
-			to < from ||
-			to >= limit ||
-			typeof code !== "string"
-		)
-			throw Error("Invalid review range");
-		lines.splice(from - 1, to - from + 1, code);
-		limit = from;
+	const ranges = edits
+		.map(({ before, code }) => {
+			if (
+				typeof before !== "string" ||
+				!before.trim() ||
+				typeof code !== "string" ||
+				code === before
+			)
+				throw Error("Empty or unchanged edit");
+			const start = program.indexOf(before);
+			if (start < 0 || start !== program.lastIndexOf(before))
+				throw Error("Expected one exact match");
+			return { start, end: start + before.length, code };
+		})
+		.sort((a, b) => b.start - a.start);
+	let limit = program.length;
+	for (const { start, end, code } of ranges) {
+		if (end > limit) throw Error("Overlapping edits");
+		program = program.slice(0, start) + code + program.slice(end);
+		limit = start;
 	}
-	return lines.join("\n");
+	return program;
 }
 export async function runAgent({
 	rows,
@@ -119,10 +124,12 @@ export async function runAgent({
 	const brief = steps.map(({ source, ...rest }, i) => ({ index: i, ...rest }));
 	const artSchema = object({ program: str });
 	const render = async (code) => proof(code, plan, journey, signal);
+	let reviewBudget = 3;
 	let program,
 		first,
 		reason = "";
 	for (let attempt = 0; attempt < 2; attempt++) {
+		if (attempt) reviewBudget--;
 		progress(
 			(attempt ? "Repairing" : "Writing") +
 				" one shared animation program for " +
@@ -152,7 +159,7 @@ export async function runAgent({
 	}
 	const reviewSchema = object({
 		critique: str,
-		edits: list(object({ from: integer, to: integer, code: str }), 32),
+		edits: list(object({ before: str, code: str }), 12),
 	});
 	const passes = [];
 	const record = (result) => {
@@ -163,7 +170,9 @@ export async function runAgent({
 			experiments,
 			sheets,
 			fixes: records.flatMap((r) => r.fixes),
-			contacts: records.flatMap((r) => r.contacts),
+			contacts: records.flatMap((r) =>
+				r.contacts.map((c) => ({ ...c, step: r.step })),
+			),
 			warnings: [
 				...issues,
 				...issuesFromBrowser,
@@ -172,20 +181,25 @@ export async function runAgent({
 		};
 	};
 	passes.push(record(first));
-	let current = first,
+	let feedback = "",
+		current = first,
 		notes = [],
 		changes = 0;
-	for (let pass = 0; pass < 2; pass++) {
-		if (pass && (!passes.at(-1).warnings.length || changes === 0)) break;
+	for (let pass = 0; pass < reviewBudget; pass++) {
+		if (pass && !feedback && !passes.at(-1).warnings.length) break;
 		progress(
 			"Visually reviewing " + current.frames.length + " rendered sequences…",
 		);
 		const response = await generate(
-			review,
+			pass === 2
+				? review +
+						"\nFinal art direction pass. Inspect the current source and frames as a senior character and motion artist. Prioritize major visible improvements, especially natural proportions, a visible expressive face unobstructed by clothing, believable hand shapes and contact at midpoint, coherent shadows and tangible domain-specific detail. Replace primitive strokes and blank surfaces with detailed custom paths and contextual illustrations. Vary composition and physical action across outcomes. Resolve missing targets by marking the actual control. Avoid replacing entire functions. Use exact unique snippets, carefully retain all closing delimiters. Spend the available space on high quality bespoke art in the replacements."
+				: review,
 			JSON.stringify({
 				steps: brief,
 				measurements: passes.at(-1),
-				lines: program.split("\n").map((s, i) => i + 1 + " " + s),
+				program,
+				feedback,
 			}),
 			reviewSchema,
 			true,
@@ -195,31 +209,98 @@ export async function runAgent({
 			const { critique, edits } = json(response);
 			notes.push(critique);
 			if (!edits.length) break;
+			if (edits.length > 12) throw Error("Too many edits");
 			progress(
-				"Applying " + edits.length + " edits and rendering all variants again…",
+				"Validating " +
+					edits.length +
+					" edits and rendering all variants again…",
 			);
-			const updated = patch(program, edits);
-			const next = await render(updated);
-			const check = record(next);
-			if (
-				check.warnings.length > passes.at(-1).warnings.length ||
-				check.contacts.length < passes.at(-1).contacts.length ||
-				check.contacts.filter((c) => c.miss > 1).length >
-					passes.at(-1).contacts.filter((c) => c.miss > 1).length
-			) {
-				notes.push("Rejected a revision that regressed measured checks.");
-				break;
+			let baseline = passes.at(-1);
+			const trial = async (batch) => {
+				const updated = patch(program, batch);
+				const next = await render(updated);
+				const check = record(next);
+				if (
+					check.warnings.length > baseline.warnings.length ||
+					baseline.contacts.some(
+						(old) =>
+							!check.contacts.some(
+								(c) =>
+									old.step === c.step &&
+									old.name === c.name &&
+									old.option === c.option &&
+									c.miss <= Math.max(1, old.miss + 0.25),
+							),
+					) ||
+					check.contacts.filter((c) => c.miss > 1).length >
+						baseline.contacts.filter((c) => c.miss > 1).length
+				)
+					throw Error("More warnings or missed contact points");
+				changes += batch.length;
+				program = updated;
+				current = next;
+				passes.push(check);
+				baseline = check;
+			};
+			feedback = "";
+			try {
+				await trial(edits);
+			} catch (err) {
+				signal?.throwIfAborted();
+				if (edits.length === 1) throw err;
+				const counts = steps.map((s) =>
+					s.choice && s.normal && s.other && s.alternative ? 2 : 1,
+				);
+				const valid = [];
+				for (const edit of edits) {
+					signal?.throwIfAborted();
+					try {
+						await compile(patch(program, [...valid, edit]), counts);
+						valid.push(edit);
+					} catch {}
+				}
+				if (!valid.length) throw err;
+				let applied = 0;
+				// A syntactically valid change can still harm contact or text layout.
+				// Keep the browser work bounded, even for adversarial output.
+				let budget = 5;
+				const salvage = async (batch, failed = false) => {
+					if (!batch.length || !budget) return;
+					signal?.throwIfAborted();
+					if (!failed) {
+						budget--;
+						try {
+							await trial(batch);
+							applied += batch.length;
+							return;
+						} catch {
+							signal?.throwIfAborted();
+						}
+					}
+					if (batch.length === 1) return;
+					const mid = Math.ceil(batch.length / 2);
+					await salvage(batch.slice(0, mid));
+					await salvage(batch.slice(mid));
+				};
+				await salvage(valid, valid.length === edits.length);
+				if (!applied) throw err;
+				feedback =
+					"Only " +
+					applied +
+					" of " +
+					edits.length +
+					" edits applied. Recheck remaining defects using the current code.";
+				notes.push(feedback);
 			}
-			changes += edits.length;
-			program = updated;
-			current = next;
-			passes.push(check);
-		} catch {
+		} catch (err) {
 			signal?.throwIfAborted();
-			notes.push(
-				"A proposed revision could not be rendered. The last working version was retained.",
-			);
-			break;
+			feedback =
+				"Revision rejected. Use smaller independent replacements against current program. " +
+				String(err.message)
+					.split("\n")[0]
+					.replace(/[A-Za-z]:[\\/].*/, "")
+					.slice(0, 120);
+			notes.push(feedback);
 		}
 	}
 	return {

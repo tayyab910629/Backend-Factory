@@ -110,11 +110,32 @@ function library() {
 			L(q.bevel || q.crease, "#b9e9e3", 0.8)
 		);
 	};
-	return { R, C, E, P, L, G, T, A, slab, motions };
+	// Art is authored along the local x axis. Keep the hinge fixed during approach and release.
+	const pivot = (x, y, tx, ty, paint, rest = 32, id = "hit") => {
+		const length = Math.hypot(tx - x, ty - y),
+			angle = (Math.atan2(ty - y, tx - x) * 180) / Math.PI;
+		const tip = C(
+			length,
+			0,
+			2,
+			"transparent",
+			'data-tip="' + id + '" data-at="0.5"',
+		);
+		const joint = A(paint(length) + tip, [
+			[0, 0, 0, rest],
+			[14, 0, 0, rest],
+			[46],
+			[55],
+			[84, 0, 0, rest],
+			[100, 0, 0, rest],
+		]);
+		return G("translate(" + x + " " + y + ") rotate(" + angle + ")", joint);
+	};
+	return { R, C, E, P, L, G, T, A, slab, motions, pivot };
 }
 const env =
 	kit +
-	"\nconst {R,C,E,P,L,G,T,A,slab,motions}=(" +
+	"\nconst {R,C,E,P,L,G,T,A,slab,motions,pivot}=(" +
 	library.toString() +
 	")();\n";
 export async function compile(program, counts) {
@@ -221,7 +242,7 @@ function asset(variants, step) {
 			if (!count || !art.includes("<"))
 				throw Error("Missing animation in " + step.title);
 			return (
-				'<g data-option="' +
+				'<g data-contain="1" data-option="' +
 				opt +
 				'" display="' +
 				(opt ? "none" : "inline") +

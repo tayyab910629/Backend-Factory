@@ -6,7 +6,14 @@ const isolated = await compile(
 	[1],
 );
 assert.equal(isolated[0][0].body, "undefined undefined");
-assert.throws(() => patch("abc", [{ from: 1, to: 2, code: "" }]));
+assert.throws(() => patch("abab", [{ before: "ab", code: "x" }]));
+assert.throws(() =>
+	patch("abc", [
+		{ before: "ab", code: "x" },
+		{ before: "bc", code: "y" },
+	]),
+);
+assert.throws(() => patch("abc", [{ before: "missing", code: "" }]));
 const plan = {
 	summary: "Example",
 	steps: [
@@ -26,7 +33,7 @@ const plan = {
 const program = [
 	"function draw(i,alt){",
 	'const s=alt?"Test":"Start";',
-	'return slab(300,300,200,130,10,"red","blue")+A(C(100,100,30,"red"),[[0,0],[100,100]])+T(200,160,s,20,"white")',
+	'return R(190,90,20,20,2,"white",\'data-target="hit"\')+pivot(100,100,200,100,n=>L("M0 0H"+n,"white",4))+slab(300,300,200,130,10,"red","blue")+A(C(100,100,30,"red"),[[0,0],[100,100]])+T(200,160,s,20,"white")',
 	"}",
 ].join("\n");
 for (const broken of [false, true]) {
@@ -44,18 +51,24 @@ for (const broken of [false, true]) {
 			return JSON.stringify({
 				critique: "Adjust",
 				edits:
-					calls > 3
+					calls > 3 && !broken
 						? []
 						: [
 								{
-									from: 2,
-									to: 2,
+									before: "function draw(i,alt){",
+									code: "function draw(!!",
+								},
+								{
+									before: program.split("\n")[1],
 									code: broken ? "(!!" : "const s=alt?'Test':'Ready';",
 								},
 							],
 			});
 		},
 	});
+	assert.equal(result.review.passes.at(-1).contacts.length, 2);
+	assert.ok(result.review.passes.at(-1).contacts.every((c) => c.miss < 1));
+	assert.equal(calls, broken ? 5 : 4);
 	assert.equal(result.review.changes, broken ? 0 : 1);
 	assert.equal(result.review.passes.length, broken ? 1 : 2);
 	assert.ok(!result.html.includes("function draw(i,alt)"));

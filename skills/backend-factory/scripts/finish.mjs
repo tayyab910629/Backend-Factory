@@ -59,6 +59,43 @@ async function inspect(svgText) {
 				.map((a) => a.effect.getComputedTiming().endTime)
 				.filter(Number.isFinite),
 		);
+		// Fit the whole moving assembly once across the sampled poses, preserving relative positions.
+		const assembly = options.find(
+			(el) => +el.dataset.option === opt && el.dataset.contain === "1",
+		);
+		if (assembly) {
+			let left = 0,
+				top = 0,
+				right = 620,
+				bottom = 456;
+			for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+				for (const a of animations) {
+					a.pause();
+					a.currentTime = t * end;
+				}
+				const box = assembly.getBBox();
+				left = Math.min(left, box.x);
+				top = Math.min(top, box.y);
+				right = Math.max(right, box.x + box.width);
+				bottom = Math.max(bottom, box.y + box.height);
+			}
+			const scale = Math.min(620 / (right - left), 456 / (bottom - top));
+			if (scale < 0.998 && scale >= 0.68) {
+				const k = scale * 0.985;
+				assembly.setAttribute(
+					"transform",
+					"translate(" +
+						(310 - (k * (left + right)) / 2) +
+						" " +
+						(228 - (k * (top + bottom)) / 2) +
+						") scale(" +
+						k +
+						")",
+				);
+				fixes.push({ option: opt, scale: k });
+			} else if (scale < 0.68)
+				warnings.add("Excessively large scene bounds for option " + opt);
+		}
 		const tips = [...svg.querySelectorAll("[data-tip]")].filter(
 			(el) => el.getClientRects().length,
 		);
