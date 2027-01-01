@@ -596,8 +596,82 @@ function newScene(spec, environment) {
 		cylinder(world, mid.x, 1, mid.z, radius * 2, radius * 2.4, 2, alloy);
 		contact(world, mid.x, mid.z, radius * 8, radius * 8);
 	}
+	// Reserve a camera-space strip for non-panel shot titles and obstructed captions.
+	const labels = new T.Scene(),
+		flatCamera = new T.OrthographicCamera(-310, 310, 228, -228, 0.1, 5);
+	flatCamera.position.z = 2;
+	const title = spec.display && spec.actor ? "" : spec.heading || "";
+	add(
+		labels,
+		new T.Mesh(
+			new T.PlaneGeometry(620, 42),
+			new T.MeshBasicMaterial({ color: "#0b2030", toneMapped: false }),
+		),
+		0,
+		-207,
+		0,
+	);
+	const captions = new Map();
+	function showCaption(text) {
+		if (!text) return;
+		if (!captions.has(text))
+			captions.set(
+				text,
+				inscription(
+					labels,
+					text,
+					0,
+					-207,
+					0.1,
+					Math.min(560, Math.max(150, text.length * 13)),
+					28,
+					"#f8fcf5",
+				),
+			);
+		captions.get(text).visible = true;
+	}
+	const ray = new T.Raycaster();
+	function blocked(tag, camera) {
+		const { width, height } = tag.geometry.parameters;
+		for (const x of [-0.36, 0, 0.36])
+			for (const y of [-0.19, 0.19]) {
+				const sample = tag.localToWorld(vec(width * x, height * y, 0));
+				const ndc = sample.clone().project(camera);
+				if (Math.abs(ndc.x) > 0.98 || ndc.y < -0.8 || ndc.y > 0.95) return true;
+				const axis = sample.sub(camera.position);
+				ray.far = axis.length() - 0.05;
+				ray.set(camera.position, axis.normalize());
+				if (
+					ray
+						.intersectObjects(solids, true)
+						.some((h) => !legends.some((l) => l.g === h.object))
+				)
+					return true;
+			}
+		return false;
+	}
 	return {
 		world,
+		paint(renderer, camera) {
+			world.updateMatrixWorld(true);
+			camera.updateMatrixWorld();
+			const hidden = [];
+			for (const { g, text } of legends) {
+				g.visible = !blocked(g, camera);
+				if (!g.visible && g.getWorldScale(vec()).x > 0.1) hidden.push(text);
+			}
+			renderer.render(world, camera);
+			const caption = [...new Set([title, ...hidden].filter(Boolean))].join(
+				"   ·   ",
+			);
+			if (!caption) return;
+			for (const obj of captions.values()) obj.visible = false;
+			showCaption(caption);
+			renderer.autoClear = false;
+			renderer.clearDepth();
+			renderer.render(labels, flatCamera);
+			renderer.autoClear = true;
+		},
 		update: (t) => motion.forEach((fn) => fn(t)),
 		inspect(camera, t) {
 			const warnings = [];
@@ -622,9 +696,18 @@ function newScene(spec, environment) {
 							(delta ?? "unbounded"),
 					);
 			}
-			if (t === 1)
+			if (t === 1 || t === 0.5)
 				for (const { g, text } of legends) {
-					if (g.scale.x < 0.1) continue;
+					if (g.getWorldScale(vec()).x < 0.1) continue;
+					if (!g.visible) {
+						warnings.push(
+							"Obstructed or outside frame, moved to caption: " +
+								text +
+								" at " +
+								g.getWorldPosition(vec()).toArray().map(Math.round).join(","),
+						);
+						continue;
+					}
 					const pos = g.getWorldPosition(vec()),
 						p = pos.clone().project(camera),
 						delta = gap(pos);
@@ -643,13 +726,14 @@ function newScene(spec, environment) {
 				...matCache.values(),
 				...shapes.values(),
 			]);
-			world.traverse((o) => {
-				if (o.isMesh) {
-					all.add(o.geometry);
-					all.add(o.material);
-					if (o.material.map) all.add(o.material.map);
-				}
-			});
+			for (const scene of [world, labels])
+				scene.traverse((o) => {
+					if (o.isMesh) {
+						all.add(o.geometry);
+						all.add(o.material);
+						if (o.material.map) all.add(o.material.map);
+					}
+				});
 			all.forEach((o) => o.dispose());
 		},
 	};
@@ -691,7 +775,7 @@ window.createCinema = function (img) {
 		manual = false;
 	controls.addEventListener("start", () => (manual = true));
 	const draw = () => {
-		if (current) renderer.render(current.world, camera);
+		if (current) current.paint(renderer, camera);
 	};
 	controls.addEventListener("change", () => {
 		if (manual) draw();

@@ -79,3 +79,47 @@ test("agent reviews both variants, applies valid edits and retains a working gui
 	});
 	expect(result.status, result.stderr).toBe(0);
 });
+
+test("a completely occluded label remains readable on the caption strip", async ({
+	page,
+}) => {
+	await page.setContent("<figure><img></figure>");
+	await page.addScriptTag({ path: path.resolve("dist/ui/cinema.js") });
+	const counts = await page.evaluate(() => {
+		const draw = (window as any).createCinema(document.querySelector("img"));
+		function sample(text: string) {
+			const make = (z: number, label: string) => ({
+				kind: "box",
+				at: [0, 160, z],
+				rot: [0, 0, 0],
+				size: [210, 90, 15],
+				color: "#24324b",
+				text: label,
+			});
+			draw(
+				{
+					sky: "#667799",
+					horizon: "#999999",
+					floor: "#485668",
+					light: "#fffcee",
+					camera: [0, 5, 650, 0, 160, 0],
+					objects: [make(0, text), make(45, "")],
+				},
+				0.5,
+			);
+			const view = document.querySelector("canvas")!;
+			const stage = document.createElement("canvas");
+			stage.width = 620;
+			stage.height = 456;
+			const ctx = stage.getContext("2d")!;
+			ctx.drawImage(view, 0, 0, 620, 456);
+			const pixels = ctx.getImageData(0, 416, 620, 38).data;
+			let bright = 0;
+			for (let n = 0; n < pixels.length; n += 4)
+				if (pixels[n] > 215 && pixels[n + 1] > 215) bright++;
+			return bright;
+		}
+		return [sample(""), sample("Submit request")];
+	});
+	expect(counts[1]).toBeGreaterThan(counts[0] + 100);
+});

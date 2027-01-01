@@ -56,6 +56,16 @@ export async function runAgent({
 			object({
 				source: { type: "string", enum: rows.map((r) => r.id) },
 				title: str,
+				...(cinema
+					? {
+							heading: str,
+							setting: str,
+							framing: {
+								type: "string",
+								enum: ["interaction", "detail", "mechanism", "location"],
+							},
+						}
+					: {}),
 				detail: str,
 				action: {
 					type: "string",
@@ -96,6 +106,26 @@ export async function runAgent({
 		typeof plan.summary !== "string"
 	)
 		throw Error("No grounded plan");
+	if (cinema) {
+		const used = new Set();
+		for (const s of steps) {
+			const short = String(s.heading || "").trim();
+			const generic =
+				/^(?:(?:step|scene|stage|part|chapter|action|subject|title|heading|process|review|input|output|result|failure|success|confirm|send|store|return|update|check|start|end|section|phase|status|request|choice|display|screen)\s*\d*|\d+)$/i;
+			const name = short.replace(
+				/^(?:step|scene|stage|part|chapter)\s*\d+\s*[-.:·]*\s*/i,
+				"",
+			);
+			s.heading =
+				!name ||
+				generic.test(name) ||
+				used.has(name.toLowerCase()) ||
+				name.length > 24
+					? s.title
+					: name;
+			used.add(s.heading.toLowerCase());
+		}
+	}
 	const journey = {
 		title: query,
 		terms: [],
@@ -195,7 +225,7 @@ export async function runAgent({
 		const response = await generate(
 			pass === reviewBudget - 1
 				? review +
-						"\nFinal art direction pass. Resolve repeated headings via step-indexed concise display titles. Prefer vivid specific nouns based on each step. Show human selections via pose touch for user actions. Differentiate alternatives with their actual outcomes. Give settings physical depth, richer backgrounds and distinctive lighting. Preserve the object format."
+						"\nFinal art direction pass. The title strip is a safety fallback. Resolve measured obstructions physically. Rebuild edge-on props in detail shots as upright, large, clearly recognizable sculpted objects whose front faces the viewer. Use a coherent group of aligned solids with matching x and z coordinates. Labels belong on a frontmost +Z face, well above any counter. No crossing rails. Check exact dimensions. Keep the action actually visible, avoid Z overlap with other details even at midpoint. Use bolder art direction, distinctive lighting and set dressing for each location. Retain titles and source facts."
 				: review,
 			JSON.stringify({
 				steps: brief,

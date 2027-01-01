@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 
 // Inspect geometry independently of text, paint, IDs and SVG metadata.
 export function review(guide) {
-	const headings = new Map();
+	const headings = new Map(),
+		environments = [];
 	const issues = [],
 		seen = new Set();
 	let count = 0,
@@ -29,7 +30,32 @@ export function review(guide) {
 						"base64",
 					).toString(),
 				);
-				const heading = scenes[0]?.display?.title?.trim().toLowerCase();
+				const heading = (scenes[0]?.heading || scenes[0]?.display?.title)
+					?.trim()
+					.toLowerCase();
+				const shape = new Set(
+					scenes[0].objects.map((o) =>
+						[
+							o.kind,
+							...o.at.map((n) => Math.round(n / 18)),
+							...o.size.map((n) => Math.round(n / 10)),
+						].join(","),
+					),
+				);
+				if (shape.size >= 8) {
+					for (const prev of environments) {
+						const overlap = [...shape].filter((x) => prev.shape.has(x)).length;
+						if (overlap / Math.max(shape.size, prev.shape.size) > 0.65) {
+							flag(
+								"Layout repeats " +
+									prev.title +
+									". Rebuild the set around a different focal object and viewpoint.",
+							);
+							break;
+						}
+					}
+					environments.push({ shape, title: step.title });
+				}
 				if (heading) headings.set(heading, (headings.get(heading) ?? 0) + 1);
 				for (const scene of scenes)
 					animatedGroups +=

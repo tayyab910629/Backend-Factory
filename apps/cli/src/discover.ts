@@ -418,8 +418,103 @@ export function discover(root = process.cwd(), explain = false): Project {
 					collect(n.body);
 					if (ui) {
 						const events = new Set<string>();
+						// Serialize a bounded vocabulary of predicates. Never forward source slices or arbitrary literals.
+						function predicate(expr: ts.Expression): string | undefined {
+							if (ts.isParenthesizedExpression(expr))
+								return predicate(expr.expression);
+							if (
+								ts.isIdentifier(expr) &&
+								/^[A-Za-z_]\w{0,42}$/.test(expr.text)
+							)
+								return expr.text;
+							if (
+								ts.isPropertyAccessExpression(expr) &&
+								/^(has|is|can|should|allow|show)[A-Z]/.test(expr.name.text)
+							)
+								return expr.name.text;
+							if (
+								ts.isPrefixUnaryExpression(expr) &&
+								expr.operator === ts.SyntaxKind.ExclamationToken
+							) {
+								const inner = predicate(expr.operand);
+								if (inner) return "NOT (" + inner + ")";
+							}
+							if (ts.isBinaryExpression(expr)) {
+								const l = predicate(expr.left);
+								if (!l) return;
+								const op = expr.operatorToken.kind;
+								if (
+									op === ts.SyntaxKind.EqualsEqualsEqualsToken &&
+									ts.isStringLiteral(expr.right) &&
+									/^[a-z-]{1,20}$/.test(expr.right.text)
+								)
+									return l + "=" + expr.right.text;
+								if (
+									op === ts.SyntaxKind.AmpersandAmpersandToken ||
+									op === ts.SyntaxKind.BarBarToken
+								) {
+									const r = predicate(expr.right);
+									if (r)
+										return (
+											"(" +
+											l +
+											(op === ts.SyntaxKind.AmpersandAmpersandToken
+												? " AND "
+												: " OR ") +
+											r +
+											")"
+										);
+								}
+							}
+						}
+						function guard(call: ts.CallExpression) {
+							const tests: string[] = [];
+							for (
+								let node: ts.Node = call;
+								node !== n && node.parent;
+								node = node.parent
+							) {
+								const p = node.parent;
+								if (ts.isIfStatement(p) || ts.isConditionalExpression(p)) {
+									const cond = predicate(
+										ts.isIfStatement(p) ? p.expression : p.condition,
+									);
+									if (!cond) continue;
+									const yes = ts.isIfStatement(p)
+										? p.thenStatement
+										: p.whenTrue;
+									const no = ts.isIfStatement(p)
+										? p.elseStatement
+										: p.whenFalse;
+									if (node === yes) tests.push(cond);
+									if (node === no) tests.push("NOT (" + cond + ")");
+								}
+								if (
+									ts.isBinaryExpression(p) &&
+									p.right === node &&
+									p.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+								) {
+									const test = predicate(p.left);
+									if (test) tests.push(test);
+								}
+							}
+							return tests.reverse().join(" AND ").slice(0, 180);
+						}
 						function scanUI(c: ts.Node) {
 							if (events.size >= 45) return;
+							if (
+								ts.isVariableDeclaration(c) &&
+								ts.isIdentifier(c.name) &&
+								c.initializer &&
+								ts.isCallExpression(c.initializer) &&
+								ts.isIdentifier(c.initializer.expression) &&
+								c.initializer.expression.text === "Boolean" &&
+								c.initializer.arguments.length === 1
+							) {
+								const alias = predicate(c.initializer.arguments[0]);
+								if (alias)
+									events.add(c.name.text + " means truthy(" + alias + ")");
+							}
 							if (
 								ts.isFunctionLike(c) &&
 								(c.name || ts.isVariableDeclaration(c.parent))
@@ -433,6 +528,19 @@ export function discover(root = process.cwd(), explain = false): Project {
 								)
 							) {
 								const arg = c.arguments[0];
+								const when = guard(c);
+								if (when && when.length < 180)
+									events.add(
+										"requires " +
+											when +
+											" -> " +
+											c.expression.text +
+											(arg &&
+											ts.isStringLiteral(arg) &&
+											/^[a-z-]{1,20}$/.test(arg.text)
+												? "(" + arg.text + ")"
+												: ""),
+									);
 								events.add(
 									c.expression.text +
 										(arg &&

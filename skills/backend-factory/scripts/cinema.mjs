@@ -122,7 +122,31 @@ export function cinemaAsset(variants, step) {
 		options +
 		meta(
 			"cinema",
-			variants.map((v) => cleanScene(v.body)),
+			variants.map(({ body }) => {
+				if (!step.framing) return cleanScene(body);
+				const touch = step.framing === "interaction";
+				const scene = cleanScene({
+					...body,
+					actor:
+						step.framing === "mechanism" || step.framing === "detail"
+							? null
+							: body.actor,
+					display: touch
+						? {
+								...body.display,
+								title: step.heading,
+								action: body.display?.action || step.normal || step.heading,
+							}
+						: null,
+				});
+				if (touch && scene.actor) {
+					scene.actor.pose = "touch";
+					scene.display.title = step.heading.slice(0, 28);
+				}
+				scene.heading = step.heading;
+				scene.framing = step.framing;
+				return scene;
+			}),
 		) +
 		'<text x="20" y="210" fill="white">Enable WebGL 2 to view this scene.</text></svg>';
 	return "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64");

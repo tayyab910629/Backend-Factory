@@ -178,7 +178,13 @@ test("nested UI handlers expose constrained actions without arbitrary argument t
 	try {
 		fs.writeFileSync(
 			file,
-			`export function Orders(){
+			`export function Delivery({address,choice}){
+ const hasAddress=Boolean(address);
+ const handleDelivery=()=>{if(!hasAddress && choice==="save-new"){onCreateAddress();return;}onDelivery();}
+ return hasAddress ? <button onClick={()=>setRoute("existing")}/> :
+ <><button onClick={()=>setRoute("save-new")}/><button onClick={()=>setRoute("temporary")}/></>;
+}
+export function Orders(){
  return useMemo(()=>{
  const selectOrder=(item)=>{
  if(!item.hasSpace) return setWarning("confidential text");
@@ -190,6 +196,18 @@ test("nested UI handlers expose constrained actions without arbitrary argument t
 }`,
 		);
 		const records = evidence(discover(dir, true), "select order");
+		const ui = evidence(discover(dir, true), "delivery address");
+		expect(ui.find((r) => r.method === "Delivery")?.uiSignals).toEqual(
+			expect.arrayContaining([
+				"hasAddress means truthy(address)",
+				"requires hasAddress -> setRoute(existing)",
+				"requires NOT (hasAddress) -> setRoute(save-new)",
+				"requires NOT (hasAddress) -> setRoute(temporary)",
+			]),
+		);
+		expect(ui.find((r) => r.method === "handleDelivery")?.uiSignals).toContain(
+			"requires (NOT (hasAddress) AND choice=save-new) -> onCreateAddress",
+		);
 		const handler = records.find((r) => r.method === "selectOrder");
 		expect(handler?.uiSignals).toEqual(
 			expect.arrayContaining([
