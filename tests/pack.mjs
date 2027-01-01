@@ -55,6 +55,7 @@ for (const file of [
 	"skills/backend-factory/references/svg.md",
 	"skills/backend-factory/scripts/theme.mjs",
 	"skills/backend-factory/scripts/experience.mjs",
+	"skills/backend-factory/scripts/repository.mjs",
 	"skills/backend-factory/scripts/render.mjs",
 	"skills/backend-factory/scripts/finish.mjs",
 	"skills/backend-factory/scripts/agent.mjs",

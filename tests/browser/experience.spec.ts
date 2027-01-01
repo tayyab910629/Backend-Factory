@@ -78,8 +78,31 @@ test("the skill discovers local styles, verifies references and bundles an indep
 		"check.mjs",
 		`export default async function(p,capture){await capture("subject-contact");await p.locator('button').click();if(await p.title()!=="Changed")throw Error("Control failed");await capture("backend-changed")}`,
 	);
+	write(
+		"journey.json",
+		JSON.stringify({
+			question: "How does it move?",
+			paths: [
+				{
+					name: "Run",
+					condition: "Started",
+					outcome: "Moved",
+					steps: [{ action: "Move", effect: "Position changes", refs: [0] }],
+				},
+			],
+		}),
+	);
+	write(
+		"app.js",
+		`import journey from "./journey.json"; document.title=journey.question;\n` +
+			fs.readFileSync(path.join(draft, "app.js"), "utf8"),
+	);
 	const result = run("experience", draft, repo);
 	expect(result.status, result.stderr).toBe(0);
+	expect(
+		JSON.parse(fs.readFileSync(path.join(draft, "snapshot.json"), "utf8"))
+			.files["theme.css"],
+	).toBeTruthy();
 	fs.copyFileSync(
 		path.join(draft, "desktop.png"),
 		path.join(draft, "scene.png"),
@@ -96,6 +119,7 @@ test("the skill discovers local styles, verifies references and bundles an indep
 	expect(run("experience", draft, repo).stderr).toContain(
 		"identical 3D viewport",
 	);
+	fs.unlinkSync(path.join(draft, "journey.json"));
 	write(
 		"page.html",
 		'<meta name="viewport" content="width=device-width"><div id="stage" style="width:300px;height:200px"></div><script>/*bundle*/</script>',

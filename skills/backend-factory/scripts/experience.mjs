@@ -3,6 +3,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
+import { snapshot } from "./repository.mjs";
 const [folder, repo, recording] = process.argv.slice(2);
 assert(
 	folder && repo,
@@ -26,7 +27,7 @@ const dependency = (name) => {
 const { build } = createRequire(import.meta.url)(dependency("esbuild"));
 const { chromium } = createRequire(import.meta.url)(dependency("playwright"));
 const three = path.resolve(dependency("three"), "../../..");
-let verification;
+let verification, evidence;
 if (mode === "concept") {
 	const model = JSON.parse(read("model.json"));
 	assert(
@@ -73,8 +74,13 @@ if (mode === "concept") {
 		);
 	}
 	verification = sources.length + " verified anchors";
+	if (fs.existsSync(path.join(dir, "journey.json"))) {
+		const journey = JSON.parse(read("journey.json"));
+		evidence = snapshot(root, sources, journey);
+		verification += " • " + journey.paths.length + " source-linked paths";
+	}
 }
-if (mode !== "source")
+if (mode !== "source" || evidence)
 	assert(
 		fs.existsSync(path.join(dir, "check.mjs")),
 		"Missing interaction checks",
@@ -115,6 +121,15 @@ const result = await build({
 	},
 	legalComments: "inline",
 });
+if (evidence) {
+	for (const required of ["journey.json", "sources.json"])
+		assert(
+			Object.keys(result.metafile.inputs).some(
+				(file) => path.resolve(file) === path.join(dir, required),
+			),
+			"Import " + required + " into the scene",
+		);
+}
 if (mode !== "source") {
 	const required = mode === "concept" ? "model.json" : "trace.json";
 	assert(
@@ -235,7 +250,7 @@ try {
 				name,
 			);
 		}
-		if (mode !== "source")
+		if (mode !== "source" || evidence)
 			assert(
 				frames.size >= 2,
 				"Capture two distinct 3D poses using " + mode + "- labels",
@@ -243,6 +258,21 @@ try {
 		await p.close();
 	}
 	assert.deepEqual(errors, []);
+	if (evidence) {
+		assert.deepEqual(
+			snapshot(
+				repo,
+				JSON.parse(read("sources.json")),
+				JSON.parse(read("journey.json")),
+			),
+			evidence,
+			"Sources changed during verification",
+		);
+		fs.writeFileSync(
+			path.join(dir, "snapshot.json"),
+			JSON.stringify(evidence, null, 2),
+		);
+	}
 	console.log("Offline checks passed", file, verification);
 } finally {
 	await browser.close();

@@ -1,8 +1,8 @@
 # BackendFactory
 
-**Ask how something works. Explore the answer in 3D.**
+**Animate your repo.**
 
-[BackendFactory](skills/backend-factory/SKILL.md) is a skill for Codex and Claude Code. Your agent chooses how to answer from the question and the evidence you provide. Open the resulting interactive Three.js guide offline in your browser.
+Ask how a feature works. [BackendFactory](skills/backend-factory/SKILL.md) guides Codex or Claude Code through your checkout and turns the answer into an interactive 3D walkthrough. Follow a request, try a failure path and inspect the code behind each decision. Open the finished HTML offline.
 
 ![Ask how caching works in a code editor and explore the result as an interactive 3D model](examples/visual-guide/media/code-to-guide.png)
 
@@ -22,17 +22,18 @@ npx skills add tayyab910629/Backend-Factory -g -a codex
 npx skills add tayyab910629/Backend-Factory -g -a claude-code
 ```
 
-## Ask a question
+## Ask about your code
+
+Open the repo you want to understand and start a fresh session. Ask a question in chat. The agent finds relevant screens, handlers and tests, then follows the code across files. It builds a guide with your project's colors and checks the cited lines against your checkout.
 
 | What you want | Example question | What the agent uses |
 | --- | --- | --- |
-| Explain a concept | How does a mechanical clock work? | A working 3D model with explicit assumptions. No repository needed. |
 | Explore my code | How does sign-in work in this project? | Your checkout, relevant source lines and UI theme. |
+| Review changes | What changed in sign-in since main? | A local Git comparison and a review of affected steps. |
 | Watch it run | Why did this recorded request take so long? | Attach a BackendFactory `.bf.json` export or give the local viewer URL. |
+| Explain a concept | How does a mechanical clock work? | A working 3D model with explicit assumptions. No repository needed. |
 
 No mode flags are needed. For continuous monitoring, ask to watch live activity. This requires the separate [local CLI and an exporter](#existing-opentelemetry-exporter). The viewer updates as spans arrive. A standalone HTML replay captures one recording and never runs the request again.
-
-Start a fresh session and paste a prompt into chat. For code questions open the relevant checkout first.
 
 **Codex**
 
@@ -58,6 +59,16 @@ If the command is missing in Claude Code, run the Claude Code install command ab
 - **Take the guide with you.** The agent bundles the page, checks source anchors and tests interactions offline at desktop and phone sizes. Review the result before sharing, as filenames and internal behavior may be sensitive.
 
 Generation uses your assistant’s normal permissions and usage allowance. No separate provider key or BackendFactory server is needed. The build helper uses Node 24, Three.js, esbuild, Playwright and Chrome or Chromium. The agent can install missing build packages in its draft directory. Viewing the finished 3D page requires a WebGL-capable browser.
+
+## Keep a walkthrough current
+
+Keep the draft folder with the generated HTML. It contains the journey, source locations and a local fingerprint of each cited file. In the same agent session, try the following prompt.
+
+```text
+Refresh this guide against my checkout. Highlight the steps that changed since main, show the old and new behavior, and recheck the failure paths.
+```
+
+The agent reviews the diff and rebuilds the guide. Ask for a **visual change review** to get a separate `changes.html` highlighting steps that cite changed files. A changed file is a reason to investigate. It doesn't prove a behavior changed. The offline page is a snapshot and stays disconnected from your repo.
 
 ## From question to walkthrough
 
