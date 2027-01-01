@@ -169,7 +169,19 @@ export function discover(root = process.cwd(), explain = false): Project {
 				}),
 			);
 		}
+		const buttonHandlers = new Set<string>();
 		function visit(n: ts.Node) {
+			if (
+				explain &&
+				ts.isJsxAttribute(n) &&
+				ts.isIdentifier(n.name) &&
+				/^(onClick|onPress|onTap)$/.test(n.name.text) &&
+				n.initializer &&
+				ts.isJsxExpression(n.initializer)
+			) {
+				const fn = n.initializer.expression;
+				if (fn && ts.isIdentifier(fn)) buttonHandlers.add(fn.text);
+			}
 			if (
 				ts.isIdentifier(n) &&
 				/^(hasSquadSpace|fetchPlayerContributionQuote|setConfirmPayment|setCommitmentAccepted|setPaymentChoice|startPlayerContributionPayment|checkoutUrl)$/.test(
@@ -418,6 +430,7 @@ export function discover(root = process.cwd(), explain = false): Project {
 					collect(n.body);
 					if (ui) {
 						const events = new Set<string>();
+						if (buttonHandlers.has(identifier)) events.add("bound tap handler");
 						// Serialize a bounded vocabulary of predicates. Never forward source slices or arbitrary literals.
 						function predicate(expr: ts.Expression): string | undefined {
 							if (ts.isParenthesizedExpression(expr))

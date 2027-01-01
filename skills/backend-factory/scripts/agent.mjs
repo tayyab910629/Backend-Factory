@@ -59,10 +59,17 @@ export async function runAgent({
 				...(cinema
 					? {
 							heading: str,
+							control: str,
 							setting: str,
 							framing: {
 								type: "string",
-								enum: ["interaction", "detail", "mechanism", "location"],
+								enum: [
+									"interaction",
+									"handheld",
+									"detail",
+									"mechanism",
+									"location",
+								],
 							},
 						}
 					: {}),
@@ -124,6 +131,20 @@ export async function runAgent({
 					? s.title
 					: name;
 			used.add(s.heading.toLowerCase());
+			// Use the real bound handler as a portable dynamic-label hint, without forwarding JSX or inventing runtime values.
+			const ref = rows.find((r) => r.id === s.source);
+			if (
+				ref?.uiSignals?.includes("bound tap handler") &&
+				/^(handle|on)[A-Z]/.test(ref.method)
+			) {
+				const name = ref.method
+					.replace(/^(handle|on)/, "")
+					.replace(/([a-z])([A-Z])/g, "$1 $2");
+				if (name.length <= 20 && name.split(" ").length >= 2) {
+					s.framing = "handheld";
+					s.control = name;
+				}
+			}
 		}
 	}
 	const journey = {

@@ -213,6 +213,7 @@ export function Orders(){
 			expect.arrayContaining([
 				"hasSpace",
 				"setMethod(pickup)",
+				"bound tap handler",
 				"fetchOrderQuote",
 			]),
 		);

@@ -1,6 +1,19 @@
 import assert from "node:assert/strict";
 import { runAgent, patch } from "../skills/backend-factory/scripts/agent.mjs";
 import { compile, proof } from "../skills/backend-factory/scripts/program.mjs";
+import { cleanScene } from "../skills/backend-factory/scripts/cinema.mjs";
+const proxy = { kind: "box", size: [210, 130, 84], at: [0, 65, 0] };
+const base = { ...proxy, size: [210, 6, 84] };
+const computer = { ...proxy, kind: "workstation", text: "Ready" };
+assert.deepEqual(
+	cleanScene({ objects: [proxy, computer, base] }).objects.map((o) => o.kind),
+	["workstation", "box"],
+);
+assert.equal(
+	cleanScene({ objects: [{ ...proxy, text: "Door" }, computer] }).objects
+		.length,
+	2,
+);
 const isolated = await compile(
 	'function draw(){return typeof process+" "+typeof require}',
 	[1],
@@ -104,6 +117,61 @@ assert.ok(mounted.report.records[0].contacts.every((c) => c.miss < 0.01));
 assert.deepEqual(mounted.report.records[0].warnings, []);
 assert.deepEqual(mounted.report.issuesFromBrowser, []);
 assert.notEqual(mounted.frames[0], mounted.frames[1]);
+let invocation = 0;
+const phone = await runAgent({
+	rows: [
+		{
+			id: "run@0",
+			file: "door.tsx",
+			method: "handleUnlockDoor",
+			line: 1,
+			uiSignals: ["bound tap handler"],
+		},
+	],
+	query: "How does access work?",
+	provider: "test",
+	model: "test",
+	cinema: true,
+	generate: async () => {
+		if (++invocation === 1)
+			return JSON.stringify({
+				...plan,
+				steps: [
+					{
+						...plan.steps[0],
+						heading: "Door access",
+						control: "",
+						setting: "Lobby",
+						framing: "detail",
+					},
+				],
+			});
+		if (invocation === 2)
+			return JSON.stringify({
+				program:
+					'function draw(i,alt){return {actor:{},display:{action:"Go",context:alt?"Other":"Main",result:alt?"A":"B"},objects:[{kind:"box",at:[10,20,-180],size:[140,50,44],color:"#257394"}]}}',
+			});
+		return JSON.stringify({ critique: "Checked", edits: [] });
+	},
+});
+const encoded = Buffer.from(
+	phone.html.match(/svg\+xml;base64,([A-Za-z0-9+/=]+)/)[1],
+	"base64",
+).toString();
+const experiment = JSON.parse(
+	Buffer.from(encoded.match(/experiment">([^<]+)/)[1], "base64").toString(),
+);
+assert.deepEqual(
+	experiment.states.map((s) => s.label),
+	["B", "A"],
+);
+const [shot] = JSON.parse(
+	Buffer.from(encoded.match(/cinema">([^<]+)/)[1], "base64").toString(),
+);
+assert.equal(shot.framing, "handheld");
+assert.equal(shot.display.action, "Unlock Door");
+assert.equal(phone.review.passes[0].contacts.length, 2);
+assert.ok(phone.review.passes[0].contacts.every((c) => c.miss < 0.01));
 const program = [
 	"function draw(i,alt){",
 	'const s=alt?"Test":"Start";',

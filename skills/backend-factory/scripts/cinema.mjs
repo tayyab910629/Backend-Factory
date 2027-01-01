@@ -38,6 +38,7 @@ export function cleanScene(s) {
 		camera[4] = 168;
 	}
 	return {
+		room: ["server", "archive", "studio"].includes(s.room) ? s.room : null,
 		display,
 		sky: color(s.sky, "#5b85aa"),
 		horizon: color(s.horizon, "#ffddbd"),
@@ -64,40 +65,70 @@ export function cleanScene(s) {
 						: vec(a.target, [15, 188, 42]),
 				}
 			: null,
-		objects: s.objects.map((o) => {
-			if (!o || typeof o !== "object")
-				throw Error("Each object needs named properties");
-			const move = o.move ? vec(o.move, [0, 0, 0, 0, 0, 1, 1]) : null;
-			if (move) {
-				move[4] = clamp(move[4], 0, 0.96, 0);
-				move[5] = clamp(move[5], move[4] + 0.04, 1, 1);
-				move[6] = clamp(move[6], 0.001, 3, 1);
-			}
-			return {
-				kind: ["label", "orb", "ring", "drum"].includes(o.kind)
-					? o.kind
-					: "box",
-				at:
-					display && a
-						? [
-								clamp(o.at?.[0], -1400, 1400, 0),
-								clamp(o.at?.[1], -50, 1200, 0),
-								Math.min(
-									clamp(o.at?.[2], -1200, 900, 0),
-									-85 - clamp(o.size?.[2], 0, 1800, 25) / 2,
-								),
-							]
-						: vec(o.at, [0, 0, 0]),
-				size: vec(o.size, [25, 25, 25], 0.15, 1800),
-				rot: vec(o.rot, [0, 0, 0]),
-				color: color(o.color, "#839da9"),
-				material: ["metal", "gloss", "lit"].includes(o.material)
-					? o.material
-					: "matte",
-				text: typeof o.text === "string" ? o.text.slice(0, 40) : "",
-				move,
-			};
-		}),
+		objects: s.objects
+			.map((o) => {
+				if (!o || typeof o !== "object")
+					throw Error("Each object needs named properties");
+				const move = o.move ? vec(o.move, [0, 0, 0, 0, 0, 1, 1]) : null;
+				if (move) {
+					move[4] = clamp(move[4], 0, 0.96, 0);
+					move[5] = clamp(move[5], move[4] + 0.04, 1, 1);
+					move[6] = clamp(move[6], 0.001, 3, 1);
+				}
+				return {
+					kind: [
+						"label",
+						"orb",
+						"ring",
+						"drum",
+						"workstation",
+						"laptop",
+						"rack",
+						"document",
+						"card",
+					].includes(o.kind)
+						? o.kind
+						: "box",
+					at:
+						display && a
+							? [
+									clamp(o.at?.[0], -1400, 1400, 0),
+									clamp(o.at?.[1], -50, 1200, 0),
+									Math.min(
+										clamp(o.at?.[2], -1200, 900, 0),
+										-85 - clamp(o.size?.[2], 0, 1800, 25) / 2,
+									),
+								]
+							: vec(o.at, [0, 0, 0]),
+					size: vec(o.size, [25, 25, 25], 0.15, 1800),
+					rot: vec(o.rot, [0, 0, 0]),
+					color: color(o.color, "#839da9"),
+					material: ["metal", "gloss", "lit"].includes(o.material)
+						? o.material
+						: "matte",
+					text: typeof o.text === "string" ? o.text.slice(0, 40) : "",
+					move,
+				};
+			})
+			.filter((shell, _, objects) => {
+				// A modeled device already contains its case. A second solid proxy swallows
+				// the display. Retain moving parts, printed surfaces, walls and thin stands.
+				if (shell.kind !== "box" || shell.text || shell.move) return true;
+				return !objects.some(
+					(device) =>
+						["laptop", "workstation", "rack"].includes(device.kind) &&
+						device.rot.every((angle, i) => angle === shell.rot[i]) &&
+						device.size.every((length, i) => {
+							const width = shell.size[i];
+							return (
+								width >= length * 0.97 &&
+								width <= length * 2 &&
+								Math.abs(device.at[i] - shell.at[i]) + length * 0.47 <=
+									width * 0.5
+							);
+						}),
+				);
+			}),
 	};
 }
 export function cinemaAsset(variants, step) {
@@ -107,13 +138,24 @@ export function cinemaAsset(variants, step) {
 		'">' +
 		Buffer.from(JSON.stringify(data)).toString("base64") +
 		"</metadata>";
+	// Some plans list choices in question order while the program renders the default first.
+	const labels = [step.normal, step.other];
+	if (
+		variants.length === 2 &&
+		labels[0] !== labels[1] &&
+		variants.every(
+			({ body }, i) =>
+				body?.display?.result && body.display.result === labels[1 - i],
+		)
+	)
+		labels.reverse();
 	const options =
 		variants.length > 1
 			? meta("experiment", {
 					prompt: step.choice,
 					states: [
-						{ label: step.normal, detail: step.detail },
-						{ label: step.other, detail: step.alternative },
+						{ label: labels[0], detail: step.detail },
+						{ label: labels[1], detail: step.alternative },
 					],
 				})
 			: "";
@@ -122,15 +164,18 @@ export function cinemaAsset(variants, step) {
 		options +
 		meta(
 			"cinema",
-			variants.map(({ body }) => {
+			variants.map(({ body }, index) => {
 				if (!step.framing) return cleanScene(body);
-				const touch = step.framing === "interaction";
+				const handheld = step.framing === "handheld";
+				const touch = step.framing === "interaction" || handheld;
 				const scene = cleanScene({
 					...body,
 					actor:
 						step.framing === "mechanism" || step.framing === "detail"
 							? null
-							: body.actor,
+							: handheld
+								? body.actor || {}
+								: body.actor,
 					display: touch
 						? {
 								...body.display,
@@ -142,6 +187,24 @@ export function cinemaAsset(variants, step) {
 				if (touch && scene.actor) {
 					scene.actor.pose = "touch";
 					scene.display.title = step.heading.slice(0, 28);
+				}
+				if (handheld) {
+					scene.actor.x = 0;
+					scene.display.action = step.control || scene.display.action;
+					scene.display.context = String(
+						body.display?.context ||
+							(index ? step.other : step.normal) ||
+							step.heading,
+					).slice(0, 22);
+					scene.camera = [-13, 6, 258, 70, 218, 6];
+				}
+				if (!scene.room && ["detail", "mechanism"].includes(step.framing)) {
+					const kinds = scene.objects.map((o) => o.kind);
+					scene.room = kinds.includes("rack")
+						? "server"
+						: kinds.includes("document")
+							? "archive"
+							: "studio";
 				}
 				scene.heading = step.heading;
 				scene.framing = step.framing;

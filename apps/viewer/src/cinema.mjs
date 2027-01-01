@@ -1,3 +1,5 @@
+import { interior, workstation } from "./interiors.mjs";
+import { handheld } from "./handheld.mjs";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -214,6 +216,7 @@ function newScene(spec, environment) {
 		);
 		o.rotation.x = -Math.PI / 2;
 	}
+	let phoneMaps = [];
 	function person(p) {
 		const root = group(world, p.x, 0, p.z),
 			shirt = mat(p.shirt, 0, 0.63),
@@ -318,6 +321,37 @@ function newScene(spec, environment) {
 				hair,
 			);
 			tuft.rotation.z = -0.47;
+		}
+		if (spec.framing === "handheld") {
+			lips.forEach((o, i) => (o.visible = i === 0));
+			motion.push((t) =>
+				eyes.forEach(
+					(e) =>
+						(e.scale.y = 1 - 0.94 * Math.max(0, 1 - Math.abs(t - 0.82) * 30)),
+				),
+			);
+			phoneMaps = handheld({
+				T,
+				world,
+				body,
+				head,
+				skin,
+				shirt,
+				trim,
+				ink,
+				scene: spec,
+				motion,
+				group,
+				box,
+				rod,
+				ball,
+				add,
+				texture,
+				mat,
+				vec,
+				phase,
+			});
+			return;
 		}
 		const left = vec(-43, 185, 0),
 			el = vec(-60, 137, 6),
@@ -470,8 +504,8 @@ function newScene(spec, environment) {
 			}
 		for (let k = -5; k <= 5; k++) box(root, k * 8, -76, -4, 4, 7, 2, alloy, 1);
 		const button = group(root, 0, 0, 0);
-		const face = box(button, 0, 0, -3, 185, 46, 6, accent, 3);
-		solids.push(face);
+		box(button, 0, 0, -3, 185, 46, 6, accent, 3);
+		solids.push(root);
 		inscription(button, d.action, 14, 0, 0.45, 143, 27, contrast);
 		const pulse = mesh(
 			button,
@@ -496,12 +530,40 @@ function newScene(spec, environment) {
 			meter.position.x = -88 * (1 - meter.scale.x);
 		});
 	}
-	if (spec.actor && spec.display) displayPanel(spec.actor, spec.display);
+	if (spec.actor && spec.display && spec.framing !== "handheld")
+		displayPanel(spec.actor, spec.display);
+	interior({ spec, world, group, box, mat, dark, alloy, sweep, ball, motion });
 	const mounted = [];
 	for (const item of spec.objects) {
 		const { kind, at, size, color, rot, material, text, move } = item;
 		const [a, b, c] = size;
-		const g = group(world, ...at);
+		// Seat inset displays on the front of their enclosing housing. Keep the
+		// animation relative to the adjusted mount, including the first frame.
+		const origin = at.slice();
+		if (kind === "box" && text && rot.every((r) => r === 0)) {
+			for (const shell of spec.objects) {
+				if (
+					shell === item ||
+					shell.kind !== "box" ||
+					shell.text ||
+					shell.rot.some(Boolean)
+				)
+					continue;
+				const [w, h, d] = shell.size;
+				if (
+					w < a ||
+					h < b ||
+					w > a * 1.7 ||
+					h > b * 2 ||
+					Math.abs(shell.at[0] - at[0]) > (w - a) / 2 + 1 ||
+					Math.abs(shell.at[1] - at[1]) > (h - b) / 2 + 1 ||
+					Math.abs(shell.at[2] - at[2]) > d / 2
+				)
+					continue;
+				origin[2] = Math.max(origin[2], shell.at[2] + d / 2 - c / 2 + 3);
+			}
+		}
+		const g = group(world, ...origin);
 		mounted.push(g);
 		if (kind !== "label") solids.push(g);
 		const m = mat(
@@ -509,12 +571,163 @@ function newScene(spec, environment) {
 			material === "metal" ? 0.57 : 0,
 			material === "gloss" ? 0.18 : 0.48,
 		);
-		if (kind === "label") {
+		if (kind === "workstation") {
+			workstation({
+				g,
+				a,
+				b,
+				c,
+				box,
+				mat,
+				alloy,
+				dark,
+				color,
+				text,
+				inscription,
+				legends,
+				motion,
+				phase,
+				sweep,
+				ball,
+			});
+		} else if (kind === "laptop") {
+			const base = group(g, 0, -b / 2, 0);
+			box(base, 0, 4, 0, a, 8, c, alloy, 3);
+			box(base, 0, 8, -c * 0.1, a * 0.91, 2, c * 0.52, dark, 1);
+			for (let j = 0; j < 5; j++)
+				for (let k = 0; k < 12; k++)
+					box(
+						base,
+						(k - 5.5) * a * 0.073,
+						10,
+						(j - 3) * c * 0.092,
+						a * 0.062,
+						2,
+						c * 0.076,
+						"#4a5864",
+						0.8,
+					);
+			box(base, 0, 8, c * 0.34, a * 0.35, 1, c * 0.23, "#93a3af", 0.4);
+			const lid = group(base, 0, 8, -c * 0.45);
+			lid.rotation.x = -0.14;
+			box(lid, 0, b / 2, 0, a, b, 7, dark, 3);
+			box(lid, 0, b / 2, 4, a * 0.93, b * 0.89, 2, color, 1);
+			if (text)
+				legends.push({
+					g: inscription(
+						lid,
+						text,
+						0,
+						b * 0.62,
+						5.4,
+						a * 0.8,
+						b * 0.19,
+						"#ffffff",
+					),
+					text,
+				});
+			for (let j = 0; j < 3; j++)
+				box(
+					lid,
+					0,
+					b * (0.23 + j * 0.08),
+					5.3,
+					a * (0.5 + j * 0.07),
+					b * 0.025,
+					0.4,
+					"#adc6d3",
+					0.1,
+				);
+		} else if (kind === "rack") {
+			box(g, 0, 0, 0, a, b, c, dark, 5);
+			for (let j = 0; j < 7; j++) {
+				const y = b * (j - 3) * 0.13;
+				box(g, 0, y, c / 2, a * 0.9, b * 0.115, 6, alloy, 2);
+				box(g, -a * 0.1, y, c / 2 + 3, a * 0.58, b * 0.08, 2, dark, 1);
+				for (let k = 0; k < 9; k++)
+					box(
+						g,
+						a * (-0.34 + 0.054 * k),
+						y,
+						c / 2 + 4,
+						a * 0.02,
+						b * 0.06,
+						1,
+						"#060f18",
+						0.4,
+					);
+				for (let k = 0; k < 2; k++)
+					ball(
+						g,
+						a * (0.29 + k * 0.067),
+						y,
+						c / 2 + 4,
+						2,
+						2,
+						1,
+						k ? color : "#9effd7",
+					);
+			}
+		} else if (kind === "document" || kind === "card") {
+			const paper = kind === "document";
+			box(g, 0, 0, 0, a, b, c, paper ? "#fff6e4" : color, 2);
+			const front = c / 2 + 0.5;
+			box(
+				g,
+				0,
+				b * 0.34,
+				front,
+				a * 0.86,
+				b * 0.13,
+				1,
+				paper ? color : dark,
+				0.4,
+			);
+			if (text)
+				inscription(
+					g,
+					text,
+					0,
+					b * 0.12,
+					front + 0.5,
+					a * 0.85,
+					b * 0.17,
+					paper ? "#182731" : "#ffffff",
+				);
+			if (paper)
+				for (let j = 0; j < 5; j++)
+					box(
+						g,
+						-a * 0.05,
+						b * (-0.08 - j * 0.074),
+						front,
+						a * (j % 2 ? 0.68 : 0.77),
+						b * 0.021,
+						0.5,
+						"#50667a",
+						0.2,
+					);
+			else {
+				box(
+					g,
+					-a * 0.28,
+					-b * 0.2,
+					front,
+					a * 0.2,
+					b * 0.24,
+					1,
+					"#ffce6c",
+					0.5,
+				);
+				for (let j = 0; j < 4; j++)
+					ball(g, a * (0.12 + j * 0.06), -b * 0.26, front, 2, 2, 1, "#ffffff");
+			}
+		} else if (kind === "label") {
 			const w = Math.max(50, Math.min(240, Math.max(a, text.length * 9)));
 			const h = clamp(b, 19, 36);
 			solids.push(box(g, 0, 0, -3, w + 10, h + 6, 6, dark, 3));
 			const tag = inscription(g, text, 0, 0, 0.5, w, h, "#ffffff");
-			legends.push({ g: tag, text });
+			legends.push({ g: tag, text, panel: !move ? g : null });
 		} else if (kind === "orb") ball(g, 0, 0, 0, a / 2, b / 2, c / 2, m);
 		else if (kind === "ring")
 			mesh(g, new T.TorusGeometry(a / 2, b / 2, 10, 44), m, 0, 0, 0);
@@ -522,17 +735,35 @@ function newScene(spec, environment) {
 			cylinder(g, 0, 0, 0, a / 2, a / 2, b, m).scale.z = c / a;
 		else box(g, 0, 0, 0, a, b, c, m, Math.min(a, b, c, 24) * 0.28);
 		if (kind === "box" && text) {
+			if (origin[2] > at[2] && a > 65 && b > 36) {
+				// Brushed bezel, recessed screen and corner fasteners.
+				const front = c / 2;
+				box(g, 0, 0, front, a, b, 2, alloy, 1);
+				box(g, 0, 0, front + 1, a - 9, b - 9, 2, m, 1);
+				for (const x of [-1, 1])
+					for (const y of [-1, 1])
+						ball(
+							g,
+							x * (a / 2 - 3),
+							y * (b / 2 - 3),
+							front + 1,
+							1.2,
+							1.2,
+							0.6,
+							dark,
+						);
+			}
 			const tag = inscription(
 				g,
 				text,
 				0,
 				0,
-				c / 2 + 0.5,
+				c / 2 + (origin[2] > at[2] && a > 65 && b > 36 ? 2.5 : 0.5),
 				a * 0.92,
 				Math.min(b * 0.8, 31),
 				new T.Color(color).g > 0.4 ? "#101a29" : "#ffffff",
 			);
-			legends.push({ g: tag, text });
+			legends.push({ g: tag, text, panel: !move ? g : null });
 		}
 		if (material === "lit") {
 			m.emissive.set(color);
@@ -545,7 +776,7 @@ function newScene(spec, environment) {
 			motion.push((t) => {
 				const [x, y, z, spin, begin, end, minScale] = move;
 				const k = 1 - phase(t, begin, end);
-				g.position.set(at[0] + x * k, at[1] + y * k, at[2] + z * k);
+				g.position.set(origin[0] + x * k, origin[1] + y * k, origin[2] + z * k);
 				g.rotation.z = (rot[2] + spin * k) * deg;
 				g.scale.setScalar(1 + (minScale - 1) * k);
 			});
@@ -596,40 +827,6 @@ function newScene(spec, environment) {
 		cylinder(world, mid.x, 1, mid.z, radius * 2, radius * 2.4, 2, alloy);
 		contact(world, mid.x, mid.z, radius * 8, radius * 8);
 	}
-	// Reserve a camera-space strip for non-panel shot titles and obstructed captions.
-	const labels = new T.Scene(),
-		flatCamera = new T.OrthographicCamera(-310, 310, 228, -228, 0.1, 5);
-	flatCamera.position.z = 2;
-	const title = spec.display && spec.actor ? "" : spec.heading || "";
-	add(
-		labels,
-		new T.Mesh(
-			new T.PlaneGeometry(620, 42),
-			new T.MeshBasicMaterial({ color: "#0b2030", toneMapped: false }),
-		),
-		0,
-		-207,
-		0,
-	);
-	const captions = new Map();
-	function showCaption(text) {
-		if (!text) return;
-		if (!captions.has(text))
-			captions.set(
-				text,
-				inscription(
-					labels,
-					text,
-					0,
-					-207,
-					0.1,
-					Math.min(560, Math.max(150, text.length * 13)),
-					28,
-					"#f8fcf5",
-				),
-			);
-		captions.get(text).visible = true;
-	}
 	const ray = new T.Raycaster();
 	function blocked(tag, camera) {
 		const { width, height } = tag.geometry.parameters;
@@ -650,27 +847,79 @@ function newScene(spec, environment) {
 			}
 		return false;
 	}
+	// Resolve blocked static signs once against the whole planned camera sweep.
+	// Move the physical housing and bolt it to a support. Never draw a HUD copy.
+	if (spec.framing && legends.some((l) => l.panel)) {
+		const [yaw, pitch, span, x, y, orbit] = spec.camera;
+		const cameras = [0, 0.5, 1].map((t) => {
+			const eye = new T.PerspectiveCamera(26, 620 / 456, 2, 2500);
+			const a = (yaw + orbit * (t - 0.5)) * deg,
+				b = pitch * deg,
+				r = span * 1.58 * (1.05 - 0.08 * t);
+			eye.position.set(
+				x + r * Math.sin(a) * Math.cos(b),
+				y + r * Math.sin(b),
+				r * Math.cos(a) * Math.cos(b),
+			);
+			eye.lookAt(x, y, 0);
+			eye.updateMatrixWorld();
+			return eye;
+		});
+		world.updateMatrixWorld(true);
+		for (const { g, panel } of legends) {
+			if (!panel || !cameras.some((c) => blocked(g, c))) continue;
+			const origin = panel.position.clone();
+			const size = new T.Box3().setFromObject(panel).getSize(vec());
+			if (size.x > span * 0.57 || size.z > span * 0.22) continue;
+			const positions = [
+				[0, size.y + 12, 0],
+				[0, 0, size.z + 40],
+				[0, 0, size.z + 90],
+			];
+			for (const side of [1, -1]) {
+				const edge = x + side * (span * 0.39 - size.x * 0.5);
+				for (const row of [0.08, -0.12, 0.19])
+					positions.push([
+						edge - origin.x,
+						y + span * row - origin.y,
+						Math.max(0, -100 - origin.z),
+					]);
+			}
+			let placed = false;
+			for (const delta of positions) {
+				panel.position.copy(origin).add(vec(...delta));
+				panel.updateMatrixWorld(true);
+				if (
+					panel.position.y < size.y * 0.5 ||
+					cameras.some((c) => blocked(g, c))
+				)
+					continue;
+				const end = panel.position.clone();
+				end.y -= size.y * 0.5;
+				if (end.y > 0) {
+					cylinder(world, end.x, end.y / 2, end.z, 3, 4, end.y + 1, alloy);
+					cylinder(world, end.x, 2, end.z, 13, 16, 4, dark);
+				}
+				placed = true;
+				break;
+			}
+			if (!placed) {
+				panel.position.copy(origin);
+				panel.updateMatrixWorld(true);
+			}
+		}
+	}
 	return {
 		world,
 		paint(renderer, camera) {
 			world.updateMatrixWorld(true);
 			camera.updateMatrixWorld();
-			const hidden = [];
-			for (const { g, text } of legends) {
-				g.visible = !blocked(g, camera);
-				if (!g.visible && g.getWorldScale(vec()).x > 0.1) hidden.push(text);
+
+			for (const { g } of legends) {
+				g.visible = true;
+				g.userData.blocked = blocked(g, camera);
 			}
 			renderer.render(world, camera);
-			const caption = [...new Set([title, ...hidden].filter(Boolean))].join(
-				"   ·   ",
-			);
-			if (!caption) return;
-			for (const obj of captions.values()) obj.visible = false;
-			showCaption(caption);
-			renderer.autoClear = false;
-			renderer.clearDepth();
-			renderer.render(labels, flatCamera);
-			renderer.autoClear = true;
 		},
 		update: (t) => motion.forEach((fn) => fn(t)),
 		inspect(camera, t) {
@@ -687,7 +936,10 @@ function newScene(spec, environment) {
 				return hit ? Math.round(hit.distance - 10) : null;
 			};
 			if (t === 0.5 && spec.actor?.pose === "touch") {
-				const delta = gap(vec(...spec.actor.target));
+				const delta =
+					spec.framing === "handheld"
+						? world.userData.phoneHit
+						: gap(vec(...spec.actor.target));
 				if (delta === null || Math.abs(delta) > 4)
 					warnings.push(
 						"No surface at touch " +
@@ -699,9 +951,9 @@ function newScene(spec, environment) {
 			if (t === 1 || t === 0.5)
 				for (const { g, text } of legends) {
 					if (g.getWorldScale(vec()).x < 0.1) continue;
-					if (!g.visible) {
+					if (g.userData.blocked) {
 						warnings.push(
-							"Obstructed or outside frame, moved to caption: " +
+							"Obstructed or outside frame, reposition the object: " +
 								text +
 								" at " +
 								g.getWorldPosition(vec()).toArray().map(Math.round).join(","),
@@ -723,10 +975,11 @@ function newScene(spec, environment) {
 				sky,
 				shadow,
 				key.shadow,
+				...phoneMaps,
 				...matCache.values(),
 				...shapes.values(),
 			]);
-			for (const scene of [world, labels])
+			for (const scene of [world])
 				scene.traverse((o) => {
 					if (o.isMesh) {
 						all.add(o.geometry);
@@ -792,7 +1045,12 @@ window.createCinema = function (img) {
 			const [yaw, pitch, span, x, y, orbit] = spec.camera;
 			const a = (yaw + orbit * (ease(t) - 0.5)) * deg,
 				b = pitch * deg;
-			const radius = span * 1.58 * (1.05 - 0.08 * ease(t));
+			const radius =
+				span *
+				1.58 *
+				(spec.framing === "handheld"
+					? 1.33 - 0.41 * phase(t, 0, 0.44) + 0.12 * phase(t, 0.68, 1)
+					: 1.05 - 0.08 * ease(t));
 			controls.target.set(x, y, 0);
 			camera.position.set(
 				x + radius * Math.sin(a) * Math.cos(b),

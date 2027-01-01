@@ -80,14 +80,14 @@ test("agent reviews both variants, applies valid edits and retains a working gui
 	expect(result.status, result.stderr).toBe(0);
 });
 
-test("a completely occluded label remains readable on the caption strip", async ({
+test("occluded controls are flagged for repair without adding captions", async ({
 	page,
 }) => {
 	await page.setContent("<figure><img></figure>");
 	await page.addScriptTag({ path: path.resolve("dist/ui/cinema.js") });
 	const counts = await page.evaluate(() => {
 		const draw = (window as any).createCinema(document.querySelector("img"));
-		function sample(text: string) {
+		function sample(text: string, framing?: string) {
 			const make = (z: number, label: string) => ({
 				kind: "box",
 				at: [0, 160, z],
@@ -102,7 +102,8 @@ test("a completely occluded label remains readable on the caption strip", async 
 					horizon: "#999999",
 					floor: "#485668",
 					light: "#fffcee",
-					camera: [0, 5, 650, 0, 160, 0],
+					framing,
+					camera: [0, 5, 650, 0, 160, 8],
 					objects: [make(0, text), make(45, "")],
 				},
 				0.5,
@@ -117,9 +118,76 @@ test("a completely occluded label remains readable on the caption strip", async 
 			let bright = 0;
 			for (let n = 0; n < pixels.length; n += 4)
 				if (pixels[n] > 215 && pixels[n + 1] > 215) bright++;
-			return bright;
+			const scene = ctx.getImageData(0, 0, 620, 416).data;
+			let lettering = 0;
+			for (let n = 0; n < scene.length; n += 4)
+				if (scene[n] > 235 && scene[n + 1] > 235 && scene[n + 2] > 235)
+					lettering++;
+			return {
+				bright,
+				lettering,
+				issues: JSON.parse(view.dataset.issues || "[]"),
+			};
 		}
-		return [sample(""), sample("Submit request")];
+		return [
+			sample(""),
+			sample("Submit request"),
+			sample("Submit request", "location"),
+		];
 	});
-	expect(counts[1]).toBeGreaterThan(counts[0] + 100);
+	expect(counts[2].issues).toEqual([]);
+	expect(counts[2].lettering).toBeGreaterThan(counts[1].lettering + 80);
+	expect(counts[1].bright).toBe(counts[0].bright);
+	expect(counts[1].issues.join(" ")).toMatch(/Obstructed.*Submit request/);
+});
+
+test("interior variants animate a readable workstation independently of the repo", async ({
+	page,
+}) => {
+	await page.setContent("<figure><img></figure>");
+	await page.addScriptTag({ path: path.resolve("dist/ui/cinema.js") });
+	const frames = await page.evaluate(() => {
+		const draw = (window as any).createCinema(document.querySelector("img"));
+		const canvas = document.querySelector("canvas")!;
+		return ["archive", "server", "studio"].map((room) => {
+			const spec = {
+				room,
+				framing: "mechanism",
+				camera: [0, 12, 480, 0, 95, 0],
+				sky: "#48627b",
+				horizon: "#cdab66",
+				floor: "#667782",
+				light: "#fffafa",
+				objects: [
+					{
+						kind: "workstation",
+						color: "#159896",
+						text: "Review draft",
+						rot: [0, 0, 0],
+						size: [250, 178, 132],
+						at: [0, 89, 0],
+					},
+				],
+			};
+			const frame = (t: number) => {
+				draw(spec, t);
+				return {
+					image: canvas
+						.toDataURL()
+						.split("")
+						.reduce(
+							(hash, ch) => (Math.imul(hash, 31) + ch.charCodeAt(0)) | 0,
+							0,
+						),
+					issues: JSON.parse(canvas.dataset.issues || "[]"),
+				};
+			};
+			return [frame(0.5), frame(1)];
+		});
+	});
+	expect(new Set(frames.map(([start]) => start.image)).size).toBe(3);
+	for (const [start, end] of frames) {
+		expect(start.image).not.toBe(end.image);
+		expect([...start.issues, ...end.issues]).toEqual([]);
+	}
 });
