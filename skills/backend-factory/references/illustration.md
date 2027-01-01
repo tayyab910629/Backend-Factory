@@ -8,6 +8,20 @@ Sketch each chapter as a subject, a verb and the visible result. Choose objects 
 
 Vary the camera and silhouette between chapters. Start with the reader's action in context, cut closer to the mechanism at decisions, then show the effect on the original subject. Keep shared objects recognisable by colour and proportion. Success, refusal and waiting have different physical results. Use only states supported by evidence. Avoid invented amounts, identifiers, timestamps and measurements. Mark symbolic scale explicitly when it could mislead.
 
+## People operating controls
+
+Find the first choice the person actually makes by following the UI handler through its guard, state update and next call. Reserve separate shots for distinct supported outcomes before allocating space to implementation details. If two handlers only hand off the same action, cite the meaningful one. Never show both branches as consecutive successes.
+
+Author the protagonist and recurring device once in the private scene module. Reuse the same proportions, garment palette, face paths and device coordinate frame across shots. Define the control rectangle in screen-local coordinates and project its centre through the same transform as its label. Use that projected point as the fingertip target. Keep the shoulder fixed, solve the elbow from the upper and lower arm lengths, and move the wrist along an eased arc. Reframe or shift the device if the target is out of reach. Trigger the control change on contact, then release the finger so the resulting state stays visible.
+
+Render at rest, approach, contact, release and final hold. Check the fingertip against the control bounds, the label against the screen edges and other text, and the face against foreground objects. Inspect the results on a narrow viewport too. Repair the source geometry and render again when a check fails. Verify every displayed value against the cited code. Use a descriptive label when the value is only available at runtime.
+
+## Browser checks
+
+For a custom SVG use `<metadata id="experiment">` containing the base64 of UTF-8 JSON `{prompt, states:[{label,detail},…]}` and sibling `<g data-option="0" display="inline">` and `<g data-option="1" display="none">` layers. The guide switches their display and replays the motion. Use separate numeric animation IDs for timed parts.
+
+Use `data-fit` on text for its maximum local width. Use `data-tip` on a small contact surface and `data-target` with the same value on its destination. Put `data-at` on the tip as the fraction of the total duration when it touches. For a free rigid part only, opt into correction with an unanimated outer `<g data-align="">` containing the motion and one tip. The finishing pass shifts that wrapper by up to 24 local units to centre the contact. Keep attached limbs and hinged assemblies on their shared pivots and fix their geometry in the authoring code. Corrections affect the output and are logged. The draft stays unchanged.
+
 ## Studio API
 
 All drawing methods append in call order. Paint distant parts first, then nearer parts. Units project to SVG pixels. The origin is at (310,269) in a 620 by 456 frame. X moves down-right, Y down-left, Z straight up. A centred 300 by 210 base fits with room above for 150 high objects. Use a 30 px safety margin through the entire movement. Colours use six-digit hex. The built-in palette has ink, steel, pearl, sea, brass, signal and coral.
