@@ -17,6 +17,33 @@ import {
 
 import { portrait } from "../../skills/backend-factory/scripts/figure3d.mjs";
 import {
+	finishes,
+	sprungGuide,
+	hardLine,
+} from "../../skills/backend-factory/scripts/finishes.mjs";
+
+test("spring stays seated and pipe fittings land on both ports", () => {
+	const m = finishes({ paint: 0x777777, accent: 0xffcc00 });
+	const g = sprungGuide({ radius: 1, length: 12, travel: 6, materials: m });
+	for (const t of [0, 0.5, 1, 2, -1, 0]) {
+		g.compress(t);
+		const height = 12 - 6 * Math.min(1, Math.max(0, t));
+		expect(g.carriage.position.y).toBe(height);
+		expect(g.coil.position.y + g.coil.scale.y * (12 - 1.07)).toBeCloseTo(
+			height - 0.25,
+		);
+	}
+	const ports = [
+		new Vector3(1, 2, 3),
+		new Vector3(4, 5, 6),
+		new Vector3(7, 7, 7),
+	];
+	const pipe = hardLine(ports, 0.1, m.brass, m.steel);
+	expect(pipe.children[1].position.distanceTo(ports[0])).toBeCloseTo(0);
+	expect(pipe.children[2].position.distanceTo(ports[2])).toBeCloseTo(0);
+	expect(m.steel.roughnessMap).not.toBe(m.paint.roughnessMap);
+});
+import {
 	gearPair,
 	sliderCrank,
 } from "../../skills/backend-factory/scripts/mechanics.mjs";

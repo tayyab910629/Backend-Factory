@@ -23,9 +23,15 @@ export interface Props {
 	fit?: number;
 	view?: string;
 	choose?: (role: string, run?: Run, spanId?: string) => void;
-	camera?: { pos: T.Vector3; target: T.Vector3; zoom: number };
+	camera?: {
+		pos: T.Vector3;
+		target: T.Vector3;
+		zoom: number;
+		views: Set<() => void>;
+	};
 }
 function World({
+	light,
 	map,
 	run,
 	time,
@@ -38,6 +44,14 @@ function World({
 	services = "",
 }: Props) {
 	const invalidate = useThree((s) => s.invalidate);
+	// A paused comparison only needs another frame when the peer camera moves.
+	useEffect(() => {
+		if (!camera) return;
+		camera.views.add(invalidate);
+		return () => {
+			camera.views.delete(invalidate);
+		};
+	}, [camera, invalidate]);
 	useLayoutEffect(() => {
 		invalidate();
 	});
@@ -244,6 +258,7 @@ function World({
 				camera.pos.copy(cam.position);
 				camera.target.copy(c.target);
 				camera.zoom = cam.zoom;
+				for (const redraw of camera.views) if (redraw !== invalidate) redraw();
 			} else if (camera.zoom) {
 				cam.position.copy(camera.pos);
 				c.target.copy(camera.target);
@@ -255,12 +270,16 @@ function World({
 	});
 	return (
 		<>
-			{!stress && gl.extensions.has("EXT_color_buffer_float") && <Studio />}
+			{!stress && !light && gl.extensions.has("EXT_color_buffer_float") && (
+				<Studio />
+			)}
 			<hemisphereLight
 				args={[
 					0xfff9ed,
 					0xe3efff,
-					stress || !gl.extensions.has("EXT_color_buffer_float") ? 1.68 : 0.49,
+					stress || light || !gl.extensions.has("EXT_color_buffer_float")
+						? 1.68
+						: 0.49,
 				]}
 			/>
 			<directionalLight

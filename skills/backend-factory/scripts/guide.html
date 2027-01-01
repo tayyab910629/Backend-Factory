@@ -65,7 +65,7 @@ const button=(parent,label,action)=>{
 let option=0,sequence=0,switchState;
 const track=document.createElement('div'),range=document.createElement('input'),value=document.createElement('span');
 track.className='seek';range.type='range';range.min='0';range.max='100';range.step='any';range.setAttribute('aria-label','Inspect motion');track.append('Inspect motion',range,value);figure.insertBefore(track,panel);
-let end=0,run=0,pending=0;
+let end=0,run=0,pending=0,interacted=false;
 function sync(t){
  range.value=String(Math.round(t*100));value.textContent=range.value+'%';
 }
@@ -73,9 +73,11 @@ function timing(source){
  return Array.from(source.matchAll(/\.m(\d+)\{[^}]*?animation:m\d+ ([\d.]+)s [^;{}]+? ([\d.]+)s (?:1|infinite)/g),m=>[m[1],Number(m[2]),Number(m[3])]);
 }
 range.oninput=()=>{
+ interacted=true;
  cancel();cancelAnimationFrame(run);cancelAnimationFrame(pending);
  const fraction=Number(range.value)/100;
- sync(fraction);pending=requestAnimationFrame(()=>paint(fraction));
+ sync(fraction);pending=requestAnimationFrame(()=>{paint(fraction);range.dataset.rendered=String(fraction)});
+ delete range.dataset.rendered;
 };
 let render3d,sceneKey,variants;
 const banks=new WeakMap(),startTime=3400,beat=3000;
@@ -102,6 +104,7 @@ function follow(scene,t){
  else render3d(bank,q/path.length);
 }
 function paint(fraction){
+ if(window.__bfFrameReview&&fraction===undefined)fraction=0;
  if(window.createCinema){
    cancelAnimationFrame(run);cancelAnimationFrame(pending);
    const key=assets[j][at];
@@ -210,7 +213,7 @@ if(document.fullscreenEnabled){
  schedule();
  };
  if(items.length===1)bar.hidden=true;
- if('IntersectionObserver' in window){const observer=new IntersectionObserver(entries=>{if(entries[0].isIntersecting){if(!still.matches&&!timer&&!option&&!at)paint();observer.disconnect()}},{threshold:.2});observer.observe(img)}
+ if(!window.__bfFrameReview && 'IntersectionObserver' in window){const observer=new IntersectionObserver(entries=>{if(entries[0].isIntersecting){if(!interacted&&!still.matches&&!timer&&!option&&!at)paint();observer.disconnect()}},{threshold:.2});observer.observe(img)}
  still.addEventListener('change',()=>{cancel();select(at)});
  select(0);
 });

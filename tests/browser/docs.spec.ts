@@ -155,7 +155,9 @@ test("standalone studio animates, respects reduced motion and spots repeated dra
 			),
 		);
 	};
+	await img.scrollIntoViewIfNeeded();
 	const first = await img.screenshot();
+	await page.locator(".tools button").first().click();
 	await expect.poll(async () => changed(first)).toBe(true);
 	const slider = page.getByRole("slider");
 	await expect(slider).toBeVisible();

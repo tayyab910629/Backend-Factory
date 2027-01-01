@@ -43,6 +43,7 @@ for (const file of [
 	"skills/backend-factory/references/artwork.md",
 	"skills/backend-factory/scripts/artwork.mjs",
 	"skills/backend-factory/scripts/mechanics.mjs",
+	"skills/backend-factory/scripts/finishes.mjs",
 	"skills/backend-factory/references/spatial.md",
 	"skills/backend-factory/scripts/spatial.mjs",
 	"skills/backend-factory/scripts/figure3d.mjs",

@@ -1182,7 +1182,9 @@ window.createCinema = function (img) {
 	const env = pm.fromScene(room, 0.045);
 	room.dispose();
 	pm.dispose();
-	renderer.setSize(868, 638, false);
+	// Match the actual review sheet. The interactive viewer keeps supersampling.
+	if (window.__bfFrameReview) renderer.setSize(620, 456, false);
+	else renderer.setSize(868, 638, false);
 	renderer.toneMapping = T.ACESFilmicToneMapping;
 	renderer.toneMappingExposure = 1.06;
 	const canvas = renderer.domElement;

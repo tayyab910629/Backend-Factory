@@ -16,7 +16,20 @@ import { Waterfall } from "./Waterfall";
 import { failed, plan } from "../../../packages/core/src/playback";
 const params = new URLSearchParams(location.search);
 const sample = params.get("fixture") ?? (params.has("preview") ? "cold" : "");
-const webgl = !!document.createElement("canvas").getContext("webgl2");
+const { webgl, software } = (() => {
+	const context = document.createElement("canvas").getContext("webgl2");
+	if (!context) return { webgl: false, software: false };
+	const info = context.getExtension("WEBGL_debug_renderer_info");
+	const name = info ? context.getParameter(info.UNMASKED_RENDERER_WEBGL) : "";
+	context.getExtension("WEBGL_lose_context")?.loseContext();
+	return {
+		webgl: true,
+		software:
+			/swiftshader|llvmpipe|software rasterizer|microsoft basic render/i.test(
+				name,
+			),
+	};
+})();
 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function Viewer() {
@@ -24,7 +37,7 @@ function Viewer() {
 		[classic, classicSet] = useState(false);
 	const [limit, extend] = useState(20),
 		[total, count] = useState(0),
-		[light, quality] = useState(false),
+		[light, quality] = useState(software),
 		[path, trace] = useState(false);
 	const got = useRef(false);
 	const [mode, modeSet] = useState("connecting"),
@@ -47,7 +60,12 @@ function Viewer() {
 	const [other, compare] = useState<Run>(),
 		[real, align] = useState(false);
 	const run = other && baseline ? other : primary;
-	const shared = useRef({ pos: new Vector3(), target: new Vector3(), zoom: 0 });
+	const shared = useRef({
+		pos: new Vector3(),
+		target: new Vector3(),
+		zoom: 0,
+		views: new Set<() => void>(),
+	});
 	const latest = runs.find((r) => r.id === run?.id);
 	const updated =
 		!!pinned &&
@@ -500,7 +518,7 @@ function Viewer() {
 								/>
 							)}
 							<Factory
-								running={playing || !!other}
+								running={playing}
 								light={light}
 								map={comparisons[other ? i : 1]}
 								run={r}

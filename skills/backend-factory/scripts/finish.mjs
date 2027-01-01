@@ -248,9 +248,10 @@ export async function finishGuide(guide, destination, signal) {
 		);
 	}
 	const browser = await chromium.launch({
-		channel: process.platform === "win32" ? "chrome" : undefined,
+		channel:
+			process.platform === "win32" && !process.env.CI ? "chrome" : undefined,
 		headless: true,
-		args: ["--enable-unsafe-swiftshader"],
+		args: ["--enable-unsafe-swiftshader", "--disable-gpu-watchdog"],
 	});
 	const cancel = () => {
 		void browser.close().catch(() => {});
@@ -264,6 +265,12 @@ export async function finishGuide(guide, destination, signal) {
 			serviceWorkers: "block",
 		});
 		const page = await ctx.newPage();
+		// The reviewer seeks every frame explicitly. Concurrent autoplay on a
+		// software GPU can replace that pose before the pixel readback.
+		await page.addInitScript(() => {
+			window.__bfFrameReview = true;
+		});
+		page.setDefaultTimeout(60000);
 		const stage = await ctx.newPage();
 		await stage.route("**/*", (r) => r.abort());
 		await stage.setContent(
@@ -328,6 +335,19 @@ export async function finishGuide(guide, destination, signal) {
 							await slider.evaluate((el, t) => {
 								el.value = String(t);
 								el.dispatchEvent(new Event("input"));
+							}, t);
+						if (seekable)
+							await slider.evaluate(async (el, t) => {
+								const deadline = performance.now() + 15000;
+								// Range inputs serialize fractional contact times with
+								// browser-dependent precision. Compare normalized positions.
+								while (el.dataset.rendered === undefined) {
+									if (performance.now() > deadline)
+										throw Error("Frame did not render at " + t + "%");
+									await new Promise(requestAnimationFrame);
+								}
+								if (Math.abs(Number(el.dataset.rendered) - t / 100) > 1e-7)
+									throw Error("Unexpected rendered position for " + t + "%");
 							}, t);
 						frames.push(
 							await img.evaluate(async (el) => {

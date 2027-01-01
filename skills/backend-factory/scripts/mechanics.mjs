@@ -1,4 +1,12 @@
 import * as T from "three";
+export {
+	contactPatch,
+	casting,
+	milledDrum,
+	finishes,
+	sprungGuide,
+	hardLine,
+} from "./finishes.mjs";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 // Distances scale with the assembly's bounding radius.

@@ -72,12 +72,16 @@ test("agent pass renders every option, registers contact and fits text without c
 });
 
 test("agent reviews both variants, applies valid edits and retains a working guide on invalid edits", () => {
-	test.setTimeout(60000);
+	const timeout = process.env.CI ? 360000 : 60000;
+	test.setTimeout(timeout);
 	const result = spawnSync(process.execPath, ["tests/agent-run.mjs"], {
 		encoding: "utf8",
-		timeout: 55000,
+		timeout: timeout - 5000,
 	});
-	expect(result.status, result.stderr).toBe(0);
+	expect(
+		result.status,
+		result.error?.message || result.stderr || result.stdout,
+	).toBe(0);
 });
 
 test("occluded controls are flagged for repair without adding captions", async ({

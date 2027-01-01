@@ -38,7 +38,11 @@ $backend-factory How does sign-in work here? Show me what happens when the sessi
 /backend-factory How does sign-in work here? Show me what happens when the session expires.
 ```
 
-If the command is missing, run the Claude Code install command above and restart Claude Code. Ask a follow-up to change the illustration or explore a different feature.
+If the command is missing in Claude Code, run the Claude Code install command above and start a new session in your repository.
+
+**Using Claude chat instead?** The terminal install applies to Claude Code. In Claude chat, upload a ZIP containing the `backend-factory/` skill folder under **Plugins → Add → Upload plugin**. If you see **Customize**, use **Skills → + → Create skill → Upload a skill**. Enable the skill, provide the relevant project files and ask Claude to use BackendFactory. An upload alone gives Claude no access to a local checkout. The full offline build also needs Node and a browser. See [Claude’s skill setup guide](https://support.claude.com/en/articles/12512180-use-skills-in-claude).
+
+## Explore the guide
 
 - **Trace the feature.** The agent reads relevant UI, handlers, business rules and tests across languages. Each source citation points to a file and line you can inspect.
 - **Try a different outcome.** Change a condition from the code and watch what changes on screen. The illustration models possible paths. Only recorded traces can establish what ran.
