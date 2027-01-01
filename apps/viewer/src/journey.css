@@ -1,0 +1,384 @@
+.project .screening .film[data-theme="Sports"] {
+	cursor: pointer;
+}
+@media (max-width: 650px) and (orientation: portrait) {
+	.project.guided .stage .view .film[data-theme="Sports"] {
+		width: 194%;
+		left: -89%;
+	}
+}
+@media (max-width: 650px) and (orientation: portrait) {
+	.project.guided .stage .view .film[data-scene] {
+		width: 166%;
+		left: -60%;
+	}
+}
+.project .reading code {
+	display: block;
+	margin-top: 8px;
+}
+@media (min-width: 1020px) and (min-height: 680px) {
+	.project .transcript {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+}
+.project .chapters {
+	background: #f5f7f3;
+}
+.project .chaptersList button[aria-current] {
+	border-color: #afcd83;
+	background: #e7f7cf;
+	color: #152f30;
+}
+.project .chaptersList button[aria-current] span {
+	background: #173f42;
+	color: #ccfb87;
+}
+.project .chaptersList button {
+	font-size: 14px;
+	padding: 8px;
+}
+.project .reading {
+	background: #fcfdf9;
+}
+.project .logo i {
+	background: #102737;
+	color: #ccfa76;
+}
+.project header .primary {
+	background: #123f40;
+	color: #f5fff6;
+}
+.project .ops button.active {
+	border-color: #9cbb75;
+	background: #eff9dd;
+}
+.guided {
+	background: #fffefa;
+}
+.project .view {
+	background: #0a1722;
+	overflow: hidden;
+	display: grid;
+	place-items: center;
+}
+.film {
+	display: block;
+	object-fit: contain;
+	width: 100%;
+	height: 100%;
+	position: absolute;
+	inset: 0;
+}
+.project .screening {
+	display: flex;
+	flex-direction: column;
+}
+.project .screening nav {
+	position: static;
+	padding: 8px 22px;
+	background: #f4f7f5;
+	border-bottom: 1px solid #ccd6d6;
+}
+.screening .view {
+	min-height: 0;
+	height: auto;
+}
+.project .fallback {
+	color: white;
+}
+.project .ops .active {
+	background: #d9f9cc;
+	border-color: #85bd79;
+}
+.project form {
+	flex: 1;
+	max-width: 570px;
+}
+.project form input {
+	flex: 1;
+	width: 0;
+}
+.project .reading p {
+	min-height: 0;
+}
+.project .reading h2 {
+	font-size: 22px;
+}
+.project .reading {
+	padding: 14px 22px;
+}
+.project .reading .row {
+	margin-top: 10px;
+}
+.project .ops button {
+	min-width: 128px;
+}
+.project header {
+	gap: 16px;
+}
+@media (max-width: 760px) {
+	.project header {
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.project form {
+		order: 4;
+		flex-basis: 100%;
+		max-width: none;
+	}
+	.project .screening nav {
+		padding: 5px;
+	}
+	.project .screening nav button,
+	.project .prompts button {
+		padding: 7px 8px;
+	}
+	.project .reading {
+		padding: 9px;
+	}
+	.project .prompts {
+		gap: 5px;
+	}
+}
+.guided .logo {
+	max-width: 24vw;
+}
+.guided form input {
+	width: clamp(205px, 24vw, 400px);
+}
+.story {
+	display: grid;
+	grid-template-columns: 292px minmax(0, 1fr);
+}
+.chapters {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	border-right: 1px solid #cddad7;
+	padding: 22px 16px 14px;
+	min-height: 0;
+}
+.chapters select {
+	font-weight: 600;
+	padding: 11px 5px;
+	background: #f8f9f6;
+}
+.chaptersList {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+}
+.project .prompts small {
+	margin-left: 0;
+}
+.project .prompts button {
+	color: #046d5e;
+	background: #eff9f5;
+	border-color: #c8e4da;
+}
+.project .prompts button:hover {
+	background: #d7f6eb;
+}
+.project .faults button {
+	color: #982c14;
+	background: #fff4ec;
+	border-color: #f2c6ab;
+}
+.project .ops button b {
+	direction: rtl;
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	text-align: left;
+	unicode-bidi: plaintext;
+}
+.project .evidence:empty {
+	display: none;
+}
+.chaptersList button {
+	white-space: normal;
+	overflow-wrap: anywhere;
+	line-height: 1.25;
+	width: 100%;
+	display: flex;
+	align-items: center;
+	text-align: left;
+	gap: 14px;
+	border-color: transparent;
+	font-size: 15px;
+	color: #395564;
+	margin: 1px 0;
+	padding: 9px;
+}
+.chaptersList span {
+	flex: 0 0 30px;
+	white-space: nowrap;
+	text-align: center;
+	font:
+		13px Consolas,
+		monospace;
+	color: #28635e;
+	background: #eaf0ec;
+	padding: 6px;
+	border-radius: 7px;
+}
+.chaptersList [aria-current] {
+	background: #def4eb;
+	color: #064f48;
+	border-color: #96d7c7;
+}
+.chaptersList [aria-current] span {
+	background: #087969;
+	color: white;
+}
+.stage {
+	min-width: 0;
+	min-height: 0;
+	display: grid;
+	grid-template-rows: minmax(0, 1fr) auto;
+}
+.stage .view {
+	min-height: 0;
+}
+.tracking {
+	position: absolute;
+	top: 16px;
+	right: 16px;
+}
+.reading {
+	border-top: 1px solid #d5d9d4;
+	padding: 18px 30px 22px;
+}
+.reading h2 {
+	font-size: 28px;
+	letter-spacing: -0.6px;
+	margin: 6px 0;
+}
+.reading p {
+	font-size: 17px;
+	line-height: 1.45;
+	margin: 0 0 8px;
+	max-width: 78ch;
+	min-height: 2.9em;
+}
+.reading code {
+	color: #49606d;
+	overflow-wrap: anywhere;
+}
+.reading .row {
+	margin-top: 18px;
+	gap: 6px;
+}
+.reading small {
+	color: #08695c;
+}
+@media (max-width: 1060px) {
+	.guided header small {
+		display: none;
+	}
+	.story {
+		grid-template-columns: 247px minmax(0, 1fr);
+	}
+	.chapters {
+		padding: 12px 9px;
+	}
+	.reading {
+		padding: 14px;
+	}
+	.chapters button {
+		font-size: 13px;
+		padding: 6px;
+	}
+	.reading p {
+		font-size: 15px;
+	}
+}
+@media (max-width: 760px) {
+	.story {
+		grid-template-columns: 100%;
+		grid-template-rows: auto minmax(0, 1fr);
+	}
+	.guided .logo {
+		max-width: 60vw;
+	}
+	.guided header {
+		gap: 6px;
+		justify-content: space-between;
+	}
+	.guided form {
+		order: 3;
+		width: 100%;
+	}
+	.guided form input {
+		flex: 1;
+		width: 0;
+	}
+	.chapters {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 4px;
+		padding: 4px;
+	}
+	.chapters select {
+		padding: 6px 2px;
+		font-size: 12px;
+	}
+	.chapters .row {
+		gap: 3px;
+	}
+	.chapters small,
+	.chaptersList {
+		display: none;
+	}
+	.chapters button {
+		font-size: 11px;
+		padding: 7px 3px;
+	}
+	.reading p {
+		min-height: 0;
+		font-size: 14px;
+	}
+	.reading h2 {
+		font-size: 21px;
+	}
+	.reading .row {
+		margin-top: 9px;
+	}
+	.tracking {
+		top: 5px;
+		right: 5px;
+	}
+	.reading {
+		padding: 10px;
+	}
+	.reading button {
+		padding: 7px;
+	}
+	.reading code {
+		font-size: 10px;
+	}
+	.reading small {
+		font-size: 10px;
+	}
+}
+@media (max-height: 590px) {
+	.guided {
+		min-height: 610px;
+		overflow: auto;
+	}
+	.reading {
+		padding: 8px 14px;
+	}
+	.reading h2 {
+		font-size: 19px;
+	}
+	.reading p {
+		font-size: 14px;
+		min-height: 0;
+	}
+}

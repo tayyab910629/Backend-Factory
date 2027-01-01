@@ -27,7 +27,9 @@ async function launch(
 		file?: string;
 		service?: string;
 		provider?: string;
+		ai?: boolean;
 		map?: boolean;
+		journeys?: string;
 	},
 	args: string[] = [],
 ) {
@@ -58,8 +60,11 @@ async function launch(
 		throw Error("File exceeds 8 MiB");
 	const project =
 		opts.map || mode === "run"
-			? (await import("./discover")).discover()
+			? (await import("./discover")).discover(process.cwd(), opts.ai)
 			: undefined;
+	if (project && opts.ai) project.ai = true;
+	if (project && opts.journeys)
+		project.journeys = (await import("./journeys")).journeys(opts.journeys);
 	if (project && opts.provider) {
 		if (
 			!["claude", "openai"].includes(opts.provider) ||
@@ -192,8 +197,14 @@ program
 	.command("inspect", { isDefault: true })
 	.description("Map this repository and listen for traces")
 	.option("--no-open")
+	.option("--ui-port <number>", "Viewer port", port, 0)
 	.option("--start <entry>", "Launch a trusted Node CommonJS file")
+	.option(
+		"--journeys <file>",
+		"Load local source walkthroughs from a trusted JSON file",
+	)
 	.option("--scan-only", "Skip the launch prompt")
+	.option("--ai", "Ask about scanned code with local Ollama, OpenAI or Claude")
 	.option(
 		"--provider <name>",
 		"Enable opt-in question matching with openai or claude",
@@ -222,6 +233,7 @@ program
 			!entry &&
 			!existing &&
 			!opts.scanOnly &&
+			!opts.ai &&
 			process.stdin.isTTY &&
 			candidate &&
 			fs.existsSync(candidate) &&
@@ -303,6 +315,19 @@ program
 					probe.close(() => done());
 				});
 			});
+	});
+program
+	.command("docs")
+	.description("Build a portable illustrated HTML and Markdown guide")
+	.option("--out <directory>", "New output folder", "backend-guide")
+	.option("--ask <question>", "Focus on a feature, route or method")
+	.option(
+		"--story <file>",
+		"Render an agent-authored guide with verified source anchors",
+	)
+	.action(async (opts) => {
+		const { documentation } = await import("./docs");
+		console.log("Open " + documentation(opts));
 	});
 program.parseAsync().catch((e) => {
 	console.error(

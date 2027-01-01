@@ -34,6 +34,9 @@ for (const file of [
 
 for (const file of [
 	"dist/ui/index.html",
+	"skills/backend-factory/SKILL.md",
+	"skills/backend-factory/scripts/render.mjs",
+	"skills/backend-factory/scripts/guide.html",
 	"dist/packages/instrument/src/index.js",
 	"dist/apps/demo/src/index.js",
 	"proto/LICENSE",
@@ -47,6 +50,9 @@ const s=http.createServer((req,res)=>res.end(process.argv[2]))
 s.listen(0,'127.0.0.1',()=>console.log('Target http://127.0.0.1:'+s.address().port))
 process.stdin.once('data',()=>{process.stdin.pause();s.close();process.exitCode=7})`,
 );
+execFileSync(process.execPath,[cli,"docs"],{cwd});
+assert(existsSync(path.join(cwd,"backend-guide","index.html")));
+assert(existsSync(path.join(cwd,"backend-guide","README.md")));
 const child = spawn(
 	process.execPath,
 	[

@@ -1,5 +1,13 @@
 import type { Run } from "./index";
 export type Station = {
+	actions?: { name: string; line: number }[];
+	methods?: {
+		name: string;
+		line: number;
+		endpoint: boolean;
+		facts?: { tag: string; line: number; table: string }[];
+		calls: { name: string; line: number; branch?: string }[];
+	}[];
 	name: string;
 	indices?: number[];
 	key?: string;
@@ -8,12 +16,39 @@ export type Station = {
 	links: number[];
 	tags: string[];
 };
+export type Journey = {
+	ai?: string;
+	inferred?: boolean;
+	automatic?: boolean;
+	title: string;
+	terms: string[];
+	nodes: (Station & { file: string; method: string; line: number })[];
+};
+export function findJourney(list: Journey[] | undefined, query: string) {
+	const tokens = new Set(words(query.replace(/[-_]/g, " ")));
+	return list
+		?.map((j) => ({
+			j,
+			score: Math.max(
+				0,
+				...j.terms.map((term) => {
+					const parts = words(term.replace(/[-_]/g, " "));
+					return parts.every((w) => tokens.has(w)) ? parts.length : 0;
+				}),
+			),
+		}))
+		.sort((a, b) => b.score - a.score)
+		.find((x) => x.score > 0)?.j;
+}
 export type Project = {
+	journeys?: Journey[];
+	guided?: boolean;
 	name: string;
 	nodes: Station[];
 	limited: boolean;
 	files: number;
 	provider?: string;
+	ai?: boolean;
 };
 export function recorded(run: Run, focus = ""): Project {
 	const nodes: Station[] = [];
@@ -81,6 +116,31 @@ export function words(text: string) {
 			?.filter(
 				(w) =>
 					![
+						"why",
+						"did",
+						"can",
+						"you",
+						"our",
+						"are",
+						"when",
+						"which",
+						"about",
+						"find",
+						"there",
+						"any",
+						"that",
+						"and",
+						"into",
+						"will",
+						"tell",
+						"happen",
+						"using",
+						"route",
+						"code",
+						"animation",
+						"animate",
+						"give",
+						"has",
 						"the",
 						"does",
 						"how",
@@ -139,15 +199,36 @@ export function tour(project: Project, focus = -1) {
 		}
 		walk(focus);
 	} else {
-		const incoming = new Set(nodes.flatMap((n) => n.links));
-		const roots = nodes
+		// Keep different entry points and their direct dependencies visible.
+		const ranked = nodes
 			.map((n, i) => ({
 				i,
-				score: (n.kind === "api" ? 100 : 0) + n.links.length,
+				score:
+					(n.kind === "api" ? 100 : 0) +
+					(n.tags.length ? 15 : 0) +
+					Math.min(10, n.links.length) +
+					n.links.filter((j) => nodes[j].kind !== "module").length * 3,
 			}))
-			.filter((x) => !incoming.has(x.i));
-		for (const root of roots.sort((a, b) => b.score - a.score)) walk(root.i);
-		nodes.forEach((_, i) => walk(i));
+			.sort((a, b) => b.score - a.score);
+		function include(i: number) {
+			if (!seen.has(i) && order.length < 12) {
+				seen.add(i);
+				order.push(i);
+			}
+		}
+		for (const { i } of ranked.slice(0, 3)) {
+			include(i);
+			for (const j of [...nodes[i].links]
+				.sort(
+					(a, b) =>
+						Number(nodes[a].kind === "module") -
+						Number(nodes[b].kind === "module"),
+				)
+				.slice(0, 2))
+				include(j);
+		}
+		for (const i of [...order]) for (const j of nodes[i].links) include(j);
+		for (const { i } of ranked) include(i);
 	}
 	return {
 		...project,

@@ -86,6 +86,73 @@ export async function start(
 	ui.register(serve, { root: path.resolve(__dirname, "../../../ui") });
 	if (project) {
 		ui.get("/api/project", async () => project);
+		if (project.ai) {
+			const { answer, request, AIError, localModels, evidence } = await import(
+				"./ai"
+			);
+			let busy = false;
+			// Keep only the last few private previews. Never serve source or generated code.
+			const previews = new Map<string, string>();
+			ui.get("/api/ai/preview/:id", async (req, res) => {
+				const html = previews.get((req.params as { id: string }).id);
+				if (!html)
+					return res
+						.code(404)
+						.send("Preview expired. Ask again to refresh it.");
+				return res
+					.type("text/html; charset=utf-8")
+					.header("X-Frame-Options", "SAMEORIGIN")
+					.header(
+						"Content-Security-Policy",
+						"sandbox allow-scripts; default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+					)
+					.send(html);
+			});
+			ui.get("/api/ai/models", async (_, res) => {
+				try {
+					return { models: await localModels() };
+				} catch {
+					return res.code(503).send({
+						error: "Start Ollama on this computer and refresh models.",
+					});
+				}
+			});
+			ui.post("/api/ai/preview", async (req, res) => {
+				const q = request.shape.query.safeParse((req.body as any)?.query);
+				if (!q.success)
+					return res.code(400).send({ error: "Enter a question." });
+				return { question: q.data, methods: evidence(project, q.data) };
+			});
+			ui.post("/api/ai/ask", async (req, res) => {
+				const data = request.safeParse(req.body);
+				if (!data.success)
+					return res
+						.code(400)
+						.send({ error: "Check your model, key and question." });
+				if (busy)
+					return res.code(429).send({ error: "Another question is running." });
+				busy = true;
+				const abort = new AbortController();
+				res.raw.once("close", () => abort.abort());
+				try {
+					const result = await answer(project, data.data, abort.signal);
+					const id = secret();
+					if (previews.size >= 3)
+						previews.delete(previews.keys().next().value!);
+					previews.set(id, result.html);
+					return { ...result, previewUrl: "/api/ai/preview/" + id };
+				} catch (e) {
+					return res.code(502).send({
+						error:
+							e instanceof AIError
+								? e.message
+								: "Unable to read the provider response.",
+					});
+				} finally {
+					busy = false;
+				}
+			});
+		}
 		let next = 0;
 		if (project.provider)
 			ui.post("/api/guide", async (req, res) => {

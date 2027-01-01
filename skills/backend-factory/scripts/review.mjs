@@ -1,0 +1,85 @@
+import { author } from "./render.mjs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+// Inspect geometry independently of text, paint, IDs and SVG metadata.
+export function review(guide) {
+	const issues = [],
+		seen = new Set();
+	let count = 0,
+		experiments = 0,
+		animatedGroups = 0;
+	for (const ch of guide.chapters) {
+		let previous;
+		for (const step of ch.steps) {
+			count++;
+			const flag = (msg) =>
+				issues.push(ch.title + " / " + step.title + " — " + msg);
+			if (!step.image) {
+				flag("Missing artwork");
+				continue;
+			}
+			const art = Buffer.from(step.image.split(",")[1], "base64").toString();
+			if (art.includes('<metadata id="experiment">')) experiments++;
+			animatedGroups += (art.match(/@keyframes\s/g) || []).length;
+			const body = art.replace(
+				/<(defs|text|title|style)\b[^>]*>[\s\S]*?<\/\1>/gi,
+				"",
+			);
+			const shapes =
+				body.match(
+					/<(?:path|rect|ellipse|circle|polygon|polyline|line|use)\b[^>]*>/gi,
+				) || [];
+			const geometry = shapes
+				.map((s) =>
+					s.replace(/\s(?:id|stroke|fill|opacity|class|style)="[^"]*"/g, ""),
+				)
+				.join("");
+			if (shapes.length < 24)
+				flag(
+					"Sparse drawing. Check silhouette, joints, edges and contact surfaces.",
+				);
+			if (
+				!/<animate(?:Motion|Transform)\b|@keyframes\s|<animate\b[^>]*attributeName="(?:x|y|cx|cy|d|width|height|r)"/i.test(
+					art,
+				)
+			)
+				flag("No object motion detected");
+			if (previous === geometry)
+				flag(
+					"Repeated geometry. Show the state change in the parts themselves.",
+				);
+			previous = geometry;
+			seen.add(geometry);
+		}
+	}
+	if (seen.size < Math.ceil(count * 0.65))
+		issues.push(
+			"Most steps reuse a small set of drawings. Revisit the storyboard.",
+		);
+	const suggestions = [];
+	if (experiments < guide.chapters.length)
+		suggestions.push(
+			"Check for meaningful alternatives a reader can try in each chapter.",
+		);
+	if (animatedGroups < count * 2)
+		suggestions.push(
+			"Inspect the timing of the cause and the visible reaction. Consider a second moving part.",
+		);
+	return {
+		steps: count,
+		distinctDrawings: seen.size,
+		experiments,
+		animatedGroups,
+		issues,
+		suggestions,
+	};
+}
+if (
+	process.argv[1] &&
+	path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+	const report = review(author(process.argv[2]));
+	console.log(JSON.stringify(report, null, 2));
+	if (report.issues.length) process.exitCode = 1;
+}

@@ -13,7 +13,8 @@ export function movie(
 	if (!mime) throw Error("No browser encoder");
 	const frame = document.createElement("canvas");
 	frame.width = 1440;
-	frame.height = 900;
+	const illustrated = !!canvas.dataset.scene;
+	frame.height = illustrated ? 810 : 900;
 	const ctx = frame.getContext("2d")!;
 	const stream = frame.captureStream(30);
 	const data: Blob[] = [];
@@ -24,6 +25,11 @@ export function movie(
 	let id = 0,
 		failed = false;
 	const paint = () => {
+		if (illustrated) {
+			ctx.drawImage(canvas, 0, 0, 1440, 810);
+			id = requestAnimationFrame(paint);
+			return;
+		}
 		ctx.fillStyle = "#eff1f2";
 		ctx.fillRect(0, 0, 1440, 900);
 		const k = Math.min(1440 / canvas.width, 816 / canvas.height);

@@ -1,3 +1,4 @@
+import { line } from "./journey";
 import type { Project } from "../../core/src/map";
 import { failed, frame, type Frame } from "../../core/src/playback";
 import type { Run } from "../../core/src";
@@ -18,7 +19,9 @@ import { smooth } from "./transmission";
 
 export function layout(map: Project) {
 	const count = map.nodes.length;
-	const cols = Math.min(4, Math.ceil(Math.sqrt(count * 1.55)), count);
+	const cols = map.guided
+		? count
+		: Math.min(4, Math.ceil(Math.sqrt(count * 1.55)), count);
 	const rows = Math.ceil(count / cols);
 	const points = map.nodes.map((_, i) => {
 		const row = Math.floor(i / cols),
@@ -31,6 +34,7 @@ export function layout(map: Project) {
 	return { points, width: cols * 6, depth: rows * 6 + 1 };
 }
 export function plant(map: Project) {
+	if (map.guided) return line(map);
 	const { points, width, depth } = layout(map),
 		w = workshop();
 	const { root, box, base, cyl, ring, gear, plate, beacon } = w;
@@ -308,7 +312,7 @@ export function plant(map: Project) {
 					u = op
 						? (t - op.a) / Math.max(0.00001, op.b - op.a)
 						: p * parts.length - i;
-				const active = u >= 0 && u < 1;
+				const active = (r || p > 0) && u >= 0 && u < 1;
 				if (active) current = i;
 				const load = loads[i];
 				load.visible = !!r && (active || (i === 0 && p === 1));
@@ -328,10 +332,11 @@ export function plant(map: Project) {
 			});
 			for (const c of circuits)
 				c.pipe.material.emissiveIntensity =
-					local[c.j] >= 0 && local[c.j] < 1 ? 0.65 : 0;
+					p > 0 && local[c.j] >= 0 && local[c.j] < 1 ? 0.65 : 0;
 			const dest = points[current];
 			for (const fn of w.motions) fn(p, r);
 			const at = points[selected ? Number(selected.slice(1)) : current] ?? dest;
+			focus.visible = !!selected || !!r;
 			focus.position.set(at.x, 0, at.z);
 			return r ? frame(r, p) : undefined;
 		},

@@ -1,8 +1,56 @@
 # BackendFactory
 
-Created by [Tayyab Rasheed](https://github.com/tayyab910629).
+**Ask how a feature works. Get an illustrated guide that points back to the code.**
 
-**Turn your repository into an interactive 3D factory.** Tour the imports, replay a real request and export a video locally. No model, account or cloud service is needed.
+BackendFactory turns a repository into interactive documentation you can open offline, put in a README or share with a new teammate. Use your coding agent for custom illustrations, or generate a source guide locally with Node.js.
+
+<p align="center"><img src="examples/visual-guide/cache.svg" width="620" alt="A cold products request visits the catalogue before the cache can serve the next request"></p>
+
+## Ask directly in the viewer
+
+Build this checkout with Node 24, `npm ci` and `npm run build`. In the JavaScript or TypeScript repository you want to explore, run the built CLI.
+
+```sh
+node /path/to/Backend-Factory/dist/apps/cli/src/index.js --ai
+```
+
+Choose **Ask AI**. For local use, start Ollama, install a text model such as `ollama pull gemma3:4b`, and select it in the panel. The server connects to Ollama at 127.0.0.1 on port 11434. Use a trusted local installation. For OpenAI or Claude, enter a compatible API model ID and your own key. Review the data and approve each cloud request. Provider charges may apply. The app keeps the key in memory and clears the field when you close the panel or switch providers.
+
+The prompt includes your question, ranked method names, relative filenames, line numbers, call names and selected field assignments including status and type values. Review them for sensitive information. No trace bodies or entire files are sent. The model uses a limited scan at startup. A cited method can be real even when the model has misunderstood its purpose. Check the references, especially alternative branches and later events.
+
+**Play walkthrough** opens the interactive story inside the viewer. **Download guide** saves the same standalone HTML. The model uses the skill’s storyboard instructions to compose each shot from a shared set of locations, subjects, props and motions. BackendFactory draws them locally. Use the coding agent skill below for custom geometry outside this vocabulary. Without `--ai`, the built-in provider panel and its endpoints stay disabled.
+
+## Make a guide with your coding agent
+
+From the project you want to explain, install the [BackendFactory skill](skills/backend-factory/SKILL.md) with the skills CLI.
+
+```sh
+npx skills add tayyab910629/Backend-Factory --skill backend-factory
+```
+
+Choose your agent and start a new session in that project. For a local checkout, replace `tayyab910629/Backend-Factory` with the path to the checkout.
+
+**In Codex**, try this prompt.
+
+```text
+$backend-factory Explain how a user signs in here. Draw the successful path and
+the expired-session path. Give me interactive HTML and Markdown with file references.
+```
+
+For Claude Code, invoke `/backend-factory` with the same request. The agent reads the relevant implementation in your language, writes explanations and draws SVG scenes. The included renderer checks that each source anchor occurs once and resolves its line number. Review the interpretation and artwork before sharing. Your agent's normal access settings and costs apply. The renderer needs Node 24 and no extra API key.
+
+## Generate locally without an agent
+
+Build this checkout once with `npm ci` and `npm run build`. From any JavaScript or TypeScript project, run either command.
+
+```sh
+node /path/to/Backend-Factory/dist/apps/cli/src/index.js docs
+node /path/to/Backend-Factory/dist/apps/cli/src/index.js docs --ask "How does checkout work?" --out checkout-guide
+```
+
+Open `backend-guide/index.html` for a searchable, step-by-step guide. Keep `README.md` beside its SVG files for Markdown previews. Choose a new output directory for each run. The local scanner uses source names and call sites to draw diagrams. It never starts the target backend. File paths and symbols appear in the output, so review it before publishing.
+
+To reproduce the illustrated cache example above from this checkout, run `node examples/visual-guide/build.mjs` and open `backend-guide/index.html`. Try the same request with an empty cache, a warm cache and a failed read.
 
 ## Try a request in two minutes
 
@@ -32,14 +80,14 @@ From a source checkout, run `npm ci` and `npm run build` there once. Then use `n
 
 ### Explore a journey
 
-1. **Source map** tours inferred imports. Click a machine for evidence. Click a station card to zoom in. Pipes connect dependencies. A tour is an inspection order, not a measured sequence.
+1. **Source map** opens a short film based on names, routes and methods in the scanned code. Select a chapter to pause there. On the sports field, select a marker to explore that chapter. For a recognized contribution checkout, try “How do player payments work?” The route menu shows the paths detected from the controller, imported service and provider calls. A webhook is a separate request. The illustrations and captions are templates, and the inferred path does not verify that a transaction happened.
 2. **Live** follows incoming completed spans. Use your app to generate traffic. Pick an earlier recording in Requests to hold it. Each press represents an HTTP server span. Linked client and server observations can both appear for one downstream call.
-3. **Find journey** matches words in service names, roles and operation labels of recent traces. Try “How does payment work?” Without a trace match, the viewer searches module names and route literals and walks one incoming chain and its imports. An import alone cannot prove which library a particular endpoint uses. Search never triggers a payment.
-4. **Export video** downloads a silent 1440×900 MP4 or WebM of one replay using the browser encoder. Keep the tab visible. Orbit during recording or choose a camera first. The caption identifies a source tour or recorded request. Review names and labels before sharing.
+3. **Find journey** checks recorded requests first. Try “How does payment work?” With no matching trace, local search uses method names, file names and route labels. The walkthrough shows selected calls or a connected path of imports. Nested argument calls appear before their enclosing call. These steps are inferred and can include alternative branches. Search never triggers a payment. “Show failed requests” finds a recording with an error status or HTTP 400 or above. Select a failure to inspect it. A failed request alone cannot establish the root cause.
+4. **Export video** downloads a silent MP4 or WebM of one replay using the browser encoder. Keep the tab visible. Choose the route and speed before recording. The caption identifies a source tour or recorded request. Review names and labels before sharing.
 
 ### Coverage
 
-The TypeScript parser scans JS/TS files, relative imports, common workspace entry points, literal require calls and selected packages. Aliases, dynamic routing, framework conventions, generated code and dependencies can be missed. Discovery skips dotfiles, symlinks, common build, dependency and test folders. Limits include 600 source files, roughly 12 MB total, 300 KB per file and 12,000 directory entries. Restart to rescan. Module names and route labels become visible locally.
+The TypeScript parser scans JS/TS files, relative imports, common workspace entry points, literal require calls and selected packages. Aliases, dynamic routing, framework conventions, generated code and dependencies can be missed. Discovery skips dotfiles, symlinks, common build, dependency and test folders. Limits include 1,000 source files, roughly 20 MB total, 800 KB per file and 12,000 directory entries. Restart to rescan. Module names, route labels, method and call names and source line numbers become visible locally. The scanner indexes up to 300 named methods or functions per file and 160 calls per function. It can miss callbacks, dynamic dispatch and conditional paths.
 
 Twelve stations fit per view. Search explores other modules. A recorded layout groups operations into up to twelve stations. Selecting an operation outside that view brings its station into the last slot. Playback stretches short traces for viewing. The Inspector lists additional operations. Other languages can send compatible OpenTelemetry traces without source discovery.
 

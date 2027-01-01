@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import type { Project, Station } from "../../../packages/core/src/map";
+// Optional structural evidence stays on the server, separate from the public map.
+export const signals = new WeakMap<object, string[]>();
 const kinds: Record<string, string> = {
 	pg: "store",
 	postgres: "store",
@@ -31,20 +33,30 @@ const kinds: Record<string, string> = {
 	hono: "api",
 };
 const clean = (v: string) => v.replace(/[^a-zA-Z0-9._/-]/g, "-").slice(-60);
-export function discover(root = process.cwd()): Project {
+export function discover(root = process.cwd(), explain = false): Project {
 	const files = new Map<string, string>(),
 		dirs = [""],
 		packages = new Map<string, string>();
 	let limited = false,
 		total = 0,
 		visited = 0;
-	while (dirs.length && visited < 12000 && total < 12e6 && files.size < 600) {
+	while (dirs.length && visited < 12000 && total < 20e6 && files.size < 1000) {
+		// Give backend packages a fair share of the scan budget in monorepos.
+		const priority = (dir: string) =>
+			/(^|\/)(presentation|controllers|routes|components\/dashboard)$/.test(dir)
+				? -1
+				: /(^|\/)(web-public|frontend|client)(\/src(\/components)?)?$/.test(dir)
+					? 0
+					: /(^|\/)(api|backend|server|services)(\/|$)/i.test(dir)
+						? 0
+						: 1;
+		dirs.sort((a, b) => priority(a) - priority(b));
 		const dir = dirs.shift()!;
 		try {
 			for (const entry of fs
 				.readdirSync(path.join(root, dir), { withFileTypes: true })
 				.sort((a, b) => a.name.localeCompare(b.name))) {
-				if (++visited > 12000 || total >= 12e6 || files.size >= 600) {
+				if (++visited > 12000 || total >= 20e6 || files.size >= 1000) {
 					limited = true;
 					break;
 				}
@@ -68,7 +80,7 @@ export function discover(root = process.cwd()): Project {
 					continue;
 				const full = path.join(root, file);
 				const size = fs.statSync(full).size;
-				if (size > 300000) {
+				if (size > 800000) {
 					limited = true;
 					continue;
 				}
@@ -115,7 +127,7 @@ export function discover(root = process.cwd()): Project {
 	function station(file: string) {
 		return add(file, {
 			name: short(file),
-			detail: clean(file),
+			detail: file.replace(/[^a-zA-Z0-9._/-]/g, "-").slice(-240),
 			tags: [],
 			kind: "module",
 			links: [],
@@ -157,6 +169,46 @@ export function discover(root = process.cwd()): Project {
 			);
 		}
 		function visit(n: ts.Node) {
+			if (
+				ts.isIdentifier(n) &&
+				/^(hasSquadSpace|fetchPlayerContributionQuote|setConfirmPayment|setCommitmentAccepted|setPaymentChoice|startPlayerContributionPayment|checkoutUrl)$/.test(
+					n.text,
+				)
+			) {
+				const parent = n.parent;
+				if (
+					n.text === "setPaymentChoice" &&
+					!(
+						ts.isCallExpression(parent) &&
+						parent.arguments[0] &&
+						ts.isStringLiteral(parent.arguments[0]) &&
+						parent.arguments[0].text === "one-off"
+					)
+				)
+					return;
+				if (
+					n.text === "checkoutUrl" &&
+					(!ts.isPropertyAccessExpression(parent) ||
+						parent.expression.getText() !== "checkout" ||
+						!ts.isBinaryExpression(parent.parent) ||
+						parent.parent.operatorToken.kind !== ts.SyntaxKind.EqualsToken)
+				)
+					return;
+				if (
+					(ts.isCallExpression(parent) && parent.expression === n) ||
+					(ts.isPropertyAccessExpression(parent) && parent.name === n) ||
+					ts.isConditionalExpression(parent)
+				) {
+					const actions = (node.actions ??= []);
+					if (actions.length < 60)
+						actions.push({
+							name: n.text,
+							line:
+								n.getSourceFile().getLineAndCharacterOfPosition(n.getStart())
+									.line + 1,
+						});
+				}
+			}
 			if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) {
 				if (
 					n.moduleSpecifier &&
@@ -190,7 +242,201 @@ export function discover(root = process.cwd()): Project {
 			ts.forEachChild(n, visit);
 		}
 		try {
-			visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest));
+			const tree = ts.createSourceFile(
+				file,
+				source,
+				ts.ScriptTarget.Latest,
+				true,
+			);
+			visit(tree);
+			const line = (n: ts.Node) =>
+				tree.getLineAndCharacterOfPosition(n.getStart(tree)).line + 1;
+			function inspect(n: ts.Node) {
+				if (
+					(ts.isMethodDeclaration(n) ||
+						ts.isFunctionDeclaration(n) ||
+						ts.isArrowFunction(n) ||
+						ts.isFunctionExpression(n)) &&
+					n.body
+				) {
+					const parent = n.parent;
+					const id = ts.isVariableDeclaration(parent) ? parent.name : n.name;
+					const route =
+						ts.isCallExpression(parent) &&
+						parent.arguments.at(-1) === n &&
+						ts.isPropertyAccessExpression(parent.expression) &&
+						/^(get|post|put|patch|delete)$/i.test(
+							parent.expression.name.text,
+						) &&
+						parent.arguments[0] &&
+						ts.isStringLiteral(parent.arguments[0]) &&
+						/^\/[a-z/:-]{0,70}$/.test(parent.arguments[0].text)
+							? parent.expression.name.text.toUpperCase() +
+								" " +
+								parent.arguments[0].text
+							: undefined;
+					const identifier =
+						route || (id && ts.isIdentifier(id) ? clean(id.text) : undefined);
+					if (!identifier) return;
+					const methods = (node.methods ??= []);
+					if (methods.length >= 300) return;
+					const calls: { name: string; line: number; branch?: string }[] = [];
+					const facts: { tag: string; line: number; table: string }[] = [];
+					const hints = new Set<string>();
+					function collect(c: ts.Node) {
+						if (
+							explain &&
+							hints.size < 40 &&
+							ts.isPropertyAssignment(c) &&
+							ts.isIdentifier(c.name)
+						) {
+							const value = c.initializer;
+							const field = c.name.text;
+							if (
+								/^(?:[a-z]*Status|status|state|type|kind|entryType|sourceType)$/i.test(
+									field,
+								) &&
+								ts.isStringLiteral(value) &&
+								/^[a-z_]{2,45}$/.test(value.text)
+							)
+								hints.add(field + "=" + value.text);
+							else if (ts.isIdentifier(value) && field !== value.text)
+								hints.add(field + "=" + value.text);
+							else if (
+								ts.isPropertyAccessExpression(value) &&
+								ts.isIdentifier(value.expression) &&
+								ts.isIdentifier(value.name)
+							)
+								hints.add(
+									field + "=" + value.expression.text + "." + value.name.text,
+								);
+						}
+						if (
+							(ts.isFunctionLike(c) &&
+								!(
+									ts.isArrowFunction(c) &&
+									ts.isCallExpression(c.parent) &&
+									ts.isCallExpression(c.body) &&
+									c.body.expression.getText(tree).startsWith("this.")
+								)) ||
+							calls.length >= 160
+						)
+							return;
+						// Argument expressions are evaluated before the enclosing call.
+						ts.forEachChild(c, collect);
+						if (calls.length >= 160) return;
+						if (ts.isCallExpression(c)) {
+							const e = c.expression;
+							if (ts.isPropertyAccessExpression(e) || ts.isIdentifier(e)) {
+								const name = e
+									.getText(tree)
+									.replaceAll("?.", ".")
+									.replace(/\s/g, "");
+								if (
+									name.length <= 100 &&
+									/^(this\.)?[a-zA-Z_]\w*(\.\w+){0,4}$/.test(name) &&
+									!/^(console|logger|Math|JSON|Object|Array|Promise)\./.test(
+										name,
+									)
+								) {
+									let branch: string | undefined;
+									if (
+										ts.isArrowFunction(
+											ts.findAncestor(c, (a) => ts.isFunctionLike(a)) ?? c,
+										) &&
+										ts.findAncestor(c, (a) => ts.isFunctionLike(a)) !== n
+									)
+										branch = "Callback";
+									for (
+										let parent = c.parent;
+										parent && !ts.isFunctionLike(parent);
+										parent = parent.parent
+									) {
+										if (ts.isCatchClause(parent)) {
+											branch = "Error handler";
+											break;
+										}
+										if (
+											ts.isIfStatement(parent) ||
+											ts.isConditionalExpression(parent) ||
+											ts.isCaseClause(parent)
+										)
+											branch = "Conditional";
+									}
+									calls.push({ name, line: line(e), branch });
+									if (
+										/\.(insert|update)$/.test(name) &&
+										c.arguments[0] &&
+										ts.isIdentifier(c.arguments[0])
+									) {
+										const table = c.arguments[0].text;
+										const chain = c.parent.parent;
+										if (
+											ts.isCallExpression(chain) &&
+											chain.arguments[0] &&
+											ts.isObjectLiteralExpression(chain.arguments[0])
+										) {
+											const props = chain.arguments[0].properties;
+											const fields = props
+												.filter(ts.isPropertyAssignment)
+												.map((p) =>
+													[
+														p.name.getText(tree),
+														p.initializer.getText(tree),
+													].join("="),
+												)
+												.join(" ");
+											const tag =
+												/entryType=["']player_fixture_contribution["']/.test(
+													fields,
+												)
+													? "contribution"
+													: /entryType=["']player_transaction_fee["']/.test(
+																fields,
+															)
+														? "fee"
+														: /responseStatus=["']confirmed["']/.test(fields)
+															? "confirmation"
+															: "";
+											if (tag || /reconciliation/i.test(table))
+												facts.push({
+													tag: tag || "reconciliation",
+													line: line(e),
+													table: clean(table),
+												});
+										}
+									}
+								}
+							}
+						}
+					}
+					collect(n.body);
+					const endpoint =
+						!!route ||
+						(ts.canHaveDecorators(n) &&
+							!!ts
+								.getDecorators(n)
+								?.some(
+									(d) =>
+										ts.isCallExpression(d.expression) &&
+										/^(Get|Post|Patch|Put|Delete)$/.test(
+											d.expression.expression.getText(tree),
+										),
+								));
+					if (endpoint) node.kind = "api";
+					if (explain) signals.set(calls, [...hints]);
+					methods.push({
+						name: identifier,
+						line: line(route ? parent : id!),
+						calls,
+						facts: facts.length ? facts : undefined,
+						endpoint,
+					});
+					return;
+				}
+				ts.forEachChild(n, inspect);
+			}
+			inspect(tree);
 		} catch {
 			limited = true;
 		}

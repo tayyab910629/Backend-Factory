@@ -20,6 +20,7 @@ test("source tour, route search, real Node trace and video", async ({
  app.get("/payments",(_,res)=>http.get("http://127.0.0.1:"+pricing.address().port+"/price",resp=>{
  let value="";resp.on("data",b=>value+=b);resp.on("end",()=>res.json(invoice(Number(value))))
  }))
+ app.get("/broken",(_,res)=>res.status(500).end())
  const s=app.listen(0,"127.0.0.1",()=>console.log("Test http://127.0.0.1:"+s.address().port))
  process.stdin.once("data",()=>{process.stdin.pause();s.close();pricing.close()})`,
 	);
@@ -47,12 +48,29 @@ test("source tour, route search, real Node trace and video", async ({
 		const [viewer, , target] = log.match(/http:\/\/127\.0\.0\.1:\d+/g)!;
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await page.goto(viewer);
-		await expect(page.getByText("Source tour · inferred")).toBeVisible();
+		await expect(page.getByText("Explore your repository")).toBeVisible();
+		await expect(page.getByLabel("Seek")).toHaveCount(0);
 		await page
 			.getByLabel("Ask about your project")
 			.fill("How does my payment system work?");
 		await page.getByText("Find journey").click();
 		await expect(page.getByRole("status")).toContainText("Source match");
+		await expect(page.locator(".chaptersList button")).toHaveCount(3);
+		await expect(page.locator("h2")).toHaveText("GET /payments");
+		await page.getByRole("button", { name: "Next", exact: true }).click();
+		await expect(page.locator(".reading")).toContainText("pricing.address()");
+		await page.getByRole("button", { name: "Next", exact: true }).click();
+		await expect(page.locator(".reading")).toContainText("http.get()");
+		await page
+			.getByLabel("Ask about your project")
+			.fill("How does invoice work?");
+		await page.getByText("Find journey").click();
+		await expect(page.locator(".chaptersList button")).toHaveCount(3);
+		await page.getByRole("button", { name: "Next", exact: true }).click();
+		await expect(page.locator(".reading")).toContainText("invoice.js");
+		await page
+			.getByLabel("Ask about your project")
+			.fill("How does payment work?");
 		await page.waitForTimeout(1450);
 		await page.screenshot({ path: "evidence/source-project.png" });
 		await page.getByText("Live", { exact: true }).click();
@@ -79,6 +97,13 @@ test("source tour, route search, real Node trace and video", async ({
 		await download.saveAs(file);
 		expect(fs.statSync(file).size).toBeGreaterThan(10000);
 		expect(await page.content()).not.toContain("HIDDEN");
+		await fetch(target + "/broken");
+		await expect(page.getByText("Requests 2")).toBeVisible();
+		await page.getByLabel("Ask about your project").fill("Show bugs");
+		await page.getByText("Find journey").click();
+		await expect(page.locator(".faults")).toContainText("HTTP 500");
+		await page.locator(".faults button").first().click();
+		await expect(page.locator("aside")).toBeVisible();
 		expect(errors).toEqual([]);
 	} finally {
 		const end = once(proc, "exit");

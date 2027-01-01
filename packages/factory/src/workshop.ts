@@ -219,7 +219,14 @@ export function workshop() {
 			);
 		cyl(g, navy, x, y + 0.42, z, 0.105, 0.038);
 	}
-	function belt(g: G, x: number, z: number, length: number, angle = 0) {
+	function belt(
+		g: G,
+		x: number,
+		z: number,
+		length: number,
+		angle = 0,
+		travel?: (p: number) => number,
+	) {
 		const b = group(g, x, 0, z);
 		b.rotation.y = angle;
 		shade(b, length * 0.73, 1.4, 0.005);
@@ -239,6 +246,10 @@ export function workshop() {
 				const stripe = group(b, ax, 0.947, 0);
 				box(stripe, 0x59c7ae, 0, 0.109, 0, 0.024, 0.005, 1.16, 0);
 				motions.push((p, r, f) => {
+					if (travel) {
+						stripe.rotation.z = -travel(p) / 0.11;
+						return;
+					}
 					if (!r) {
 						stripe.rotation.z = 0;
 						return;

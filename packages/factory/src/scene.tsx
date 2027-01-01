@@ -127,14 +127,20 @@ function World({
 		if (map) {
 			const { points, width, depth } = layout(map);
 			const point =
-				points.length === 1
+				(map.guided && follow) || points.length === 1
 					? points[0]
 					: points[Number(view?.slice(1) || "-1")];
 			target.set(point?.x ?? 0, point ? 2.48 : 1.84, point?.z ?? 0);
 			dest.set(6.2, point ? 7 : 12, 18);
 			zoom = Math.min(
-				size.width / (point ? 7 : width + 0.34 * depth + 1),
-				size.height / (point ? 7.9 : 4.7 + 0.55 * depth + 0.155 * width),
+				size.width /
+					(point ? (map.guided ? 6.4 : 7) : width + 0.34 * depth + 1),
+				size.height /
+					(point
+						? map.guided
+							? 7.1
+							: 7.9
+						: 4.7 + 0.55 * depth + 0.155 * width),
 			);
 		}
 		const cut = cuts[view ?? ""];
@@ -167,7 +173,7 @@ function World({
 		mounted.current = true;
 		init.current = true;
 		gl.shadowMap.needsUpdate = true;
-	}, [size, fit, cam, gl, rows, view, map]);
+	}, [size, fit, cam, gl, rows, view, map, map?.guided && follow]);
 	useEffect(
 		() => () => {
 			w.root.traverse((m) => {
@@ -223,7 +229,12 @@ function World({
 		}
 		if (stress) w.parcel.visible = false;
 		const c = control.current;
-		if (c && follow && run) {
+		if (c && follow && map?.guided) {
+			const delta = w.parcel.position.x - c.target.x;
+			cam.position.x += delta;
+			c.target.x += delta;
+			c.update();
+		} else if (c && follow && run) {
 			cam.position.add(w.parcel.position).sub(c.target);
 			c.target.copy(w.parcel.position);
 			c.update();
