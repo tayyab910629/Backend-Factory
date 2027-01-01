@@ -4,19 +4,23 @@
 
 [BackendFactory](skills/backend-factory/SKILL.md) is a skill for Codex and Claude Code. Your coding agent follows a feature through the repository, borrows the app’s design language, and writes a custom interactive Three.js guide. Open the resulting `index.html` offline. The controls and animation run in your browser.
 
+![Ask how caching works in a code editor and explore the result as an interactive 3D model](examples/visual-guide/media/code-to-guide.png)
+
 ## Install once
 
-Choose your assistant. From a local checkout of BackendFactory, run one of these commands.
+Copy the command for your assistant and run it in any terminal.
+
+**Codex**
 
 ```sh
-# Codex
-npx skills add . --skill backend-factory -g -a codex
-
-# Claude Code
-npx skills add . --skill backend-factory -g -a claude-code
+npx skills add tayyab910629/Backend-Factory -g -a codex
 ```
 
-For installation from GitHub, replace `.` with `tayyab910629/Backend-Factory`. That installs the version available on GitHub.
+**Claude Code**
+
+```sh
+npx skills add tayyab910629/Backend-Factory -g -a claude-code
+```
 
 ## Ask in your own project
 
@@ -34,6 +38,16 @@ In Claude Code, use `/backend-factory` followed by your question. Ask a follow-u
 - **Take the guide with you.** The agent bundles the page, checks source anchors and tests interactions offline at desktop and phone sizes. Review the result before sharing, as filenames and internal behavior may be sensitive.
 
 Generation uses your assistant’s normal permissions and usage allowance. No separate provider key or BackendFactory server is needed. The build helper uses Node 24, Three.js, esbuild, Playwright and Chrome or Chromium. The agent can install missing build packages in its draft directory. Viewing the finished 3D page requires a WebGL-capable browser.
+
+## From question to walkthrough
+
+Ask “What happens when a product isn’t in the cache?” The agent finds the relevant code and creates a walkthrough where you can compare paths and inspect source lines.
+
+![Design preview of a cache miss with a source inspector and branch controls](examples/visual-guide/media/catalogue.png)
+
+*Illustrative design preview. Your project determines the scenes, controls and source references.*
+
+When your assistant has an authorized image tool, the skill creates artwork before building the interactive page. It keeps controls and data in code and uses Three.js for scenes you can rotate. Without an image tool, the agent can use local assets and procedural graphics. Image generation may have separate usage limits or costs.
 
 ## Optional developer tools
 
@@ -101,9 +115,9 @@ From a source checkout, run `npm ci` and `npm run build` there once. Then use `n
 
 ### Explore a journey
 
-1. **Source map** opens a short film based on names, routes and methods in the scanned code. Select a chapter to pause there. On the sports field, select a marker to explore that chapter. For a recognized contribution checkout, try “How do player payments work?” The route menu shows the paths detected from the controller, imported service and provider calls. A webhook is a separate request. The illustrations and captions are templates, and the inferred path does not verify that a transaction happened.
+1. **Source map** opens a short film based on names, routes and methods in the scanned code. Select a chapter to pause there. The route menu shows paths detected from controllers, service imports and provider calls. Webhooks appear as separate requests. The illustrations and captions are templates, and the inferred path does not verify that a transaction happened.
 2. **Live** follows incoming completed spans. Use your app to generate traffic. Pick an earlier recording in Requests to hold it. Each press represents an HTTP server span. Linked client and server observations can both appear for one downstream call.
-3. **Find journey** checks recorded requests first. Try “How does payment work?” With no matching trace, local search uses method names, file names and route labels. The walkthrough shows selected calls or a connected path of imports. Nested argument calls appear before their enclosing call. These steps are inferred and can include alternative branches. Search never triggers a payment. “Show failed requests” finds a recording with an error status or HTTP 400 or above. Select a failure to inspect it. A failed request alone cannot establish the root cause.
+3. **Find journey** checks recorded requests first. Try “How does the cache work?” With no matching trace, local search uses method names, file names and route labels. The walkthrough shows selected calls or a connected path of imports. Nested argument calls appear before their enclosing call. These steps are inferred and can include alternative branches. Search never sends the request. “Show failed requests” finds a recording with an error status or HTTP 400 or above. Select a failure to inspect it. A failed request alone cannot establish the root cause.
 4. **Export video** downloads a silent MP4 or WebM of one replay using the browser encoder. Keep the tab visible. Choose the route and speed before recording. The caption identifies a source tour or recorded request. Review names and labels before sharing.
 
 ### Coverage

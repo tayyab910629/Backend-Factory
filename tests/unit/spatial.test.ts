@@ -1,0 +1,106 @@
+import { test, expect } from "vitest";
+import {
+	Vector3,
+	Object3D,
+	OrthographicCamera,
+	Box3,
+	CylinderGeometry,
+	Mesh,
+} from "three";
+import {
+	inspectFraming,
+	joint,
+	profile,
+	span,
+	passage,
+} from "../../skills/backend-factory/scripts/spatial.mjs";
+
+import { portrait } from "../../skills/backend-factory/scripts/figure3d.mjs";
+test("portrait is neck-mounted at anatomical scale", () => {
+	const { head } = portrait({ skin: "#995530", hair: "#291a17", curls: 70 });
+	const size = new Box3().setFromObject(head).getSize(new Vector3());
+	expect(size.y).toBeGreaterThan(0.22);
+	expect(size.y).toBeLessThan(0.29);
+	expect(size.x).toBeLessThan(size.y);
+});
+test("framing projects both soles and crown after moving the camera", () => {
+	const cam = new OrthographicCamera(-1, 1, 1, -1, 0.1, 15);
+	cam.position.set(0, 1, 6);
+	const canvas = { dataset: { subjectFrame: "" } },
+		top = new Vector3(0, 1.8, 0),
+		feet = [new Vector3(-0.2, 0.1, 0), new Vector3(0.2, 0.1, 0)];
+	const measure = () => inspectFraming(cam, canvas, top, feet);
+	expect(measure().visible).toBe(true);
+	expect(measure().height).toBeCloseTo(0.85);
+	feet[0].x = -2;
+	expect(measure().visible).toBe(false);
+	feet[0].x = 0;
+	cam.position.y = 0;
+	expect(measure().visible).toBe(false);
+	expect(JSON.parse(canvas.dataset.subjectFrame).visible).toBe(false);
+});
+test("bend solver keeps limb lengths and reports unreachable targets", () => {
+	const start = new Vector3(1, 0, 1),
+		pole = new Vector3(1, -1, 1);
+	for (const [distance, miss] of [
+		[0, 1],
+		[1, 0],
+		[1.5, 0],
+		[3, 0],
+		[4, 1],
+	]) {
+		const target = start.clone().add(new Vector3(distance, 0, 0));
+		const pose = joint(start, target, pole, 2, 1);
+		expect(pose.miss).toBeCloseTo(miss);
+		expect(pose.middle.distanceTo(start)).toBeCloseTo(2);
+		expect(pose.middle.distanceTo(pose.tip)).toBeCloseTo(1);
+		const obj = span(new Object3D(), start, pose.middle);
+		expect(
+			obj.localToWorld(new Vector3(0, -0.5, 0)).distanceTo(start),
+		).toBeCloseTo(0);
+		expect(
+			obj.localToWorld(new Vector3(0, 0.5, 0)).distanceTo(pose.middle),
+		).toBeCloseTo(0);
+	}
+	const end = new Vector3(1, -1, 1);
+	expect(joint(start, end, pole, 1, 1).middle.distanceTo(end)).toBeCloseTo(1);
+});
+test("span fits a non-unit cylinder to its actual endpoints", () => {
+	const a = new Vector3(0.3, 0.9, 0.2),
+		b = new Vector3(0.7, 0.65, 0.4);
+	const obj = span(new Mesh(new CylinderGeometry(0.04, 0.05, 14)), a, b);
+	expect(obj.localToWorld(new Vector3(0, -7, 0)).distanceTo(a)).toBeCloseTo(0);
+	expect(obj.localToWorld(new Vector3(0, 7, 0)).distanceTo(b)).toBeCloseTo(0);
+});
+test("closed profiles have outward normals and reject inverted sections", () => {
+	const g = profile(
+		[
+			[0, 1],
+			[1, 1],
+		],
+		12,
+	);
+	const n = g.attributes.normal;
+	expect(n.getX(0)).toBeGreaterThan(0.9);
+	expect(n.getY(24)).toBeCloseTo(-1);
+	expect(n.getY(36)).toBeCloseTo(1);
+	expect(() =>
+		profile([
+			[1, 1],
+			[0, 1],
+		]),
+	).toThrow();
+});
+test("path is seekable in both directions with fixed endpoints", () => {
+	const points = [
+		new Vector3(1, 2, 3),
+		new Vector3(3, 6, 1),
+		new Vector3(4, 2, 1),
+	];
+	const move = passage(points),
+		item = new Object3D();
+	const middle = move(item, 0.4).position.clone();
+	expect(move(item, 1.5).position.distanceTo(points[2])).toBeCloseTo(0);
+	expect(move(item, -1).position.distanceTo(points[0])).toBeCloseTo(0);
+	expect(move(item, 0.4).position.distanceTo(middle)).toBeCloseTo(0);
+});

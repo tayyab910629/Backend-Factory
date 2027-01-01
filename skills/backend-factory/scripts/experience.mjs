@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 const [folder, repo] = process.argv.slice(2);
 assert(folder && repo, "Usage: node experience.mjs <draft-folder> <checkout>");
@@ -53,6 +53,23 @@ const result = await build({
 	minify: true,
 	format: "iife",
 	nodePaths: [three],
+	loader: {
+		".png": "dataurl",
+		".jpg": "dataurl",
+		".jpeg": "dataurl",
+		".webp": "dataurl",
+	},
+	alias: {
+		"backend-factory/artwork": fileURLToPath(
+			new URL("./artwork.mjs", import.meta.url),
+		),
+		"backend-factory/portrait": fileURLToPath(
+			new URL("./figure3d.mjs", import.meta.url),
+		),
+		"backend-factory/spatial": fileURLToPath(
+			new URL("./spatial.mjs", import.meta.url),
+		),
+	},
 	legalComments: "inline",
 });
 const license = fs.readFileSync(
@@ -95,14 +112,42 @@ try {
 				errors.push("External resource " + r.url().split("?")[0]);
 		});
 		await p.goto(pathToFileURL(file).href);
+		const art = p.locator("[data-artwork]:visible");
 		const capture = async (label) => {
 			await p.waitForTimeout(450);
+			if (await art.count()) {
+				await art
+					.locator("img")
+					.evaluateAll((images) =>
+						Promise.all(images.map((img) => img.decode())),
+					);
+				const clipped = await art.evaluateAll((layers) =>
+					layers.some((layer) => {
+						const outer = layer.getBoundingClientRect();
+						return [...layer.querySelectorAll("[data-art-panel]")].some(
+							(node) => {
+								const r = node.getBoundingClientRect();
+								return (
+									r.width > 0 &&
+									(r.left < outer.left - 1 ||
+										r.top < outer.top - 1 ||
+										r.right > outer.right + 1 ||
+										r.bottom > outer.bottom + 1 ||
+										node.scrollWidth > node.clientWidth + 1 ||
+										node.scrollHeight > node.clientHeight + 1)
+								);
+							},
+						);
+					}),
+				);
+				if (clipped) errors.push(label + " interactive image panel clipped");
+			}
 			const ok = await p.evaluate(
 				() =>
 					document.documentElement.scrollWidth <= innerWidth + 1 &&
-					Array.from(document.querySelectorAll("canvas")).some(
-						(c) => c.clientWidth > 100 && c.clientHeight > 100,
-					),
+					Array.from(
+						document.querySelectorAll("canvas,[data-artwork] img"),
+					).some((c) => c.clientWidth > 100 && c.clientHeight > 100),
 			);
 			if (!ok) errors.push(label + " overflow or missing canvas");
 			await p.screenshot({
@@ -110,6 +155,7 @@ try {
 				fullPage: true,
 			});
 		};
+		const frames = new Map();
 		await capture(name);
 		if (fs.existsSync(path.join(dir, "check.mjs"))) {
 			const check = await import(pathToFileURL(path.join(dir, "check.mjs")));
@@ -118,6 +164,38 @@ try {
 				async (label) => {
 					assert(/^[\w-]+$/.test(label));
 					await capture(name + "-" + label);
+					if (
+						!(await art.count()) &&
+						(label === "subject-full" || label === "subject-action")
+					) {
+						const frame = await p
+							.locator("canvas:visible")
+							.first()
+							.getAttribute("data-subject-frame");
+						const box = frame && JSON.parse(frame);
+						if (!box?.visible || !(box.height >= 0.42))
+							errors.push(
+								name +
+									" " +
+									label +
+									" needs visible head and feet occupying at least 42% of the viewport height. Check inspectFraming() and camera fit.",
+							);
+					}
+					if (
+						!(await art.count()) &&
+						/^(subject|backend|outcome)-/.test(label)
+					) {
+						const canvas = await p
+							.locator("canvas:visible")
+							.first()
+							.screenshot();
+						for (const [other, bytes] of frames)
+							if (canvas.equals(bytes))
+								errors.push(
+									name + " identical 3D viewport in " + other + " and " + label,
+								);
+						frames.set(label, canvas);
+					}
 				},
 				name,
 			);
