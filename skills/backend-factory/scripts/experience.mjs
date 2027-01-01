@@ -3,10 +3,14 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
-const [folder, repo] = process.argv.slice(2);
-assert(folder && repo, "Usage: node experience.mjs <draft-folder> <checkout>");
-const dir = path.resolve(folder),
-	root = fs.realpathSync(repo);
+const [folder, repo, recording] = process.argv.slice(2);
+assert(
+	folder && repo,
+	"Usage: node experience.mjs <draft-folder> <checkout> | --concept | --trace <archive>",
+);
+const dir = path.resolve(folder);
+const mode =
+	repo === "--concept" ? "concept" : repo === "--trace" ? "trace" : "source";
 const read = (name) => fs.readFileSync(path.join(dir, name), "utf8");
 const dependency = (name) => {
 	for (const req of [
@@ -22,24 +26,59 @@ const dependency = (name) => {
 const { build } = createRequire(import.meta.url)(dependency("esbuild"));
 const { chromium } = createRequire(import.meta.url)(dependency("playwright"));
 const three = path.resolve(dependency("three"), "../../..");
-const sources = JSON.parse(read("sources.json"));
-assert(Array.isArray(sources) && sources.length, "Missing source references");
-for (const row of sources) {
+let verification;
+if (mode === "concept") {
+	const model = JSON.parse(read("model.json"));
 	assert(
-		!path.isAbsolute(row.file) &&
-			!row.file.split(/[\\/]/).some((p) => p.startsWith(".")),
-		"Use relative source paths",
+		typeof model.subject === "string" && model.subject.trim(),
+		"Missing subject",
 	);
-	const real = fs.realpathSync(path.resolve(root, row.file));
-	assert(real.startsWith(root + path.sep), "Source outside checkout");
-	const lines = fs.readFileSync(real, "utf8").split(/\r?\n/);
-	assert(
-		Number.isInteger(row.line) &&
-			row.anchor?.trim() &&
-			lines[row.line - 1]?.includes(row.anchor),
-		"Stale source " + row.file + "#" + row.line,
+	for (const field of ["principles", "assumptions", "checks"]) {
+		assert(
+			Array.isArray(model[field]) &&
+				model[field].length &&
+				model[field].every((x) => typeof x === "string" && x.trim()),
+			"Missing model " + field,
+		);
+	}
+	verification = "concept model • " + model.checks.length + " declared checks";
+} else if (mode === "trace") {
+	assert(recording, "Missing trace archive");
+	const { readTrace } = await import("./recording.mjs");
+	const trace = readTrace(recording);
+	assert.deepEqual(
+		JSON.parse(read("trace.json")),
+		trace,
+		"Stale trace. Regenerate trace.json from the recording.",
 	);
+	verification = trace.source + " • " + trace.spans.length + " verified spans";
+} else {
+	const root = fs.realpathSync(repo);
+	const sources = JSON.parse(read("sources.json"));
+	assert(Array.isArray(sources) && sources.length, "Missing source references");
+	for (const row of sources) {
+		assert(
+			!path.isAbsolute(row.file) &&
+				!row.file.split(/[\\/]/).some((p) => p.startsWith(".")),
+			"Use relative source paths",
+		);
+		const real = fs.realpathSync(path.resolve(root, row.file));
+		assert(real.startsWith(root + path.sep), "Source outside checkout");
+		const lines = fs.readFileSync(real, "utf8").split(/\r?\n/);
+		assert(
+			Number.isInteger(row.line) &&
+				row.anchor?.trim() &&
+				lines[row.line - 1]?.includes(row.anchor),
+			"Stale source " + row.file + "#" + row.line,
+		);
+	}
+	verification = sources.length + " verified anchors";
 }
+if (mode !== "source")
+	assert(
+		fs.existsSync(path.join(dir, "check.mjs")),
+		"Missing interaction checks",
+	);
 const page = read("page.html");
 assert.equal(
 	page.split("/*bundle*/").length,
@@ -52,6 +91,7 @@ const result = await build({
 	write: false,
 	minify: true,
 	format: "iife",
+	metafile: true,
 	nodePaths: [three],
 	loader: {
 		".png": "dataurl",
@@ -75,6 +115,15 @@ const result = await build({
 	},
 	legalComments: "inline",
 });
+if (mode !== "source") {
+	const required = mode === "concept" ? "model.json" : "trace.json";
+	assert(
+		Object.keys(result.metafile.inputs).some(
+			(file) => path.resolve(file) === path.join(dir, required),
+		),
+		"Import " + required + " into the scene",
+	);
+}
 const license = fs.readFileSync(
 	path.resolve(dependency("three"), "../../LICENSE"),
 	"utf8",
@@ -169,7 +218,7 @@ try {
 					await capture(name + "-" + label);
 					if (
 						!(await art.count()) &&
-						/^(machine|subject|backend|outcome)-/.test(label)
+						/^(machine|subject|backend|outcome|concept|trace)-/.test(label)
 					) {
 						const canvas = await p
 							.locator("canvas:visible")
@@ -186,15 +235,15 @@ try {
 				name,
 			);
 		}
+		if (mode !== "source")
+			assert(
+				frames.size >= 2,
+				"Capture two distinct 3D poses using " + mode + "- labels",
+			);
 		await p.close();
 	}
 	assert.deepEqual(errors, []);
-	console.log(
-		"Offline checks passed",
-		file,
-		sources.length,
-		"verified anchors",
-	);
+	console.log("Offline checks passed", file, verification);
 } finally {
 	await browser.close();
 }

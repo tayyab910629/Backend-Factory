@@ -1,5 +1,7 @@
 # Mechanical staging
 
+For general subjects and traces, the corresponding mode guide overrides any repository-specific choreography below. Use relevant craft techniques only. Never impose an artificial request, server or code path on a general explanation.
+
 ## Design for this checkout
 
 List the initiating action, input artifact, guards, transformations, side effects, outcomes and related source anchors. For each significant operation choose a mechanism whose physical behavior demonstrates it. A constraint could align two keyed profiles, a conditional could switch a track, an atomic update could lock and index a drum. These are examples, never a mandatory line of machines. Use the product domain for silhouette, materials, gauges and the payload. Omit unrelated hardware. Do not invent code paths to justify a prop.

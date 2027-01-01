@@ -1,4 +1,4 @@
 interface:
   display_name: "BackendFactory"
-  short_description: "Explore real code paths in an interactive 3D guide"
-  default_prompt: "Use $backend-factory to explain a feature in this checkout with an interactive 3D HTML guide."
+  short_description: "Explore concepts, source code and traces in 3D"
+  default_prompt: "Use $backend-factory to explain my question with an interactive 3D HTML guide."

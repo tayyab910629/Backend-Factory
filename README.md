@@ -1,8 +1,8 @@
 # BackendFactory
 
-**Ask your codebase a question. Explore the answer in 3D.**
+**Ask how something works. Explore the answer in 3D.**
 
-[BackendFactory](skills/backend-factory/SKILL.md) is a skill for Codex and Claude Code. Your coding agent follows a feature through the repository, borrows the app’s design language, and writes a custom interactive Three.js guide. Open the resulting `index.html` offline. The controls and animation run in your browser.
+[BackendFactory](skills/backend-factory/SKILL.md) is a skill for Codex and Claude Code. Your agent chooses how to answer from the question and the evidence you provide. Open the resulting interactive Three.js guide offline in your browser.
 
 ![Ask how caching works in a code editor and explore the result as an interactive 3D model](examples/visual-guide/media/code-to-guide.png)
 
@@ -22,9 +22,17 @@ npx skills add tayyab910629/Backend-Factory -g -a codex
 npx skills add tayyab910629/Backend-Factory -g -a claude-code
 ```
 
-## Ask in your own project
+## Ask a question
 
-Open the repository in your assistant and start a fresh session. Paste the matching prompt into the chat.
+| What you want | Example question | What the agent uses |
+| --- | --- | --- |
+| Explain a concept | How does a mechanical clock work? | A working 3D model with explicit assumptions. No repository needed. |
+| Explore my code | How does sign-in work in this project? | Your checkout, relevant source lines and UI theme. |
+| Watch it run | Why did this recorded request take so long? | Attach a BackendFactory `.bf.json` export or give the local viewer URL. |
+
+No mode flags are needed. For continuous monitoring, ask to watch live activity. This requires the separate [local CLI and an exporter](#existing-opentelemetry-exporter). The viewer updates as spans arrive. A standalone HTML replay captures one recording and never runs the request again.
+
+Start a fresh session and paste a prompt into chat. For code questions open the relevant checkout first.
 
 **Codex**
 

@@ -1,6 +1,10 @@
 import { writeFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 import { start } from "../../dist/apps/cli/src/server";
+import {
+	capture,
+	projectTrace,
+} from "../../skills/backend-factory/scripts/recording.mjs";
 test("real HTTP and OTLP", async ({ page }) => {
 	const s = await start();
 	try {
@@ -17,6 +21,16 @@ test("real HTTP and OTLP", async ({ page }) => {
 		const ops = traces[0],
 			root = ops.find((o: any) => o.kind === "SERVER");
 		expect(root.httpStatus).toBe(200);
+		const entries = await capture(s.url);
+		expect(entries).toHaveLength(1);
+		expect(entries[0].traceId).toBe(root.traceId);
+		const recording = projectTrace(await capture(s.url, root.traceId));
+		expect(recording.source).toBe("demo");
+		expect(recording.spans.length).toBe(ops.length);
+		expect(recording.spans.some((span) => span.cacheOutcome === "miss")).toBe(
+			true,
+		);
+		expect(JSON.stringify(recording)).not.toContain(root.traceId);
 		expect(root.label).toBe("GET /products");
 		expect(ops.find((o: any) => o.label === "Catalogue read").parentId).toBe(
 			root.spanId,
