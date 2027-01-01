@@ -1,3 +1,4 @@
+import { selector } from "./decision.mjs";
 import { furnish } from "./workspace.mjs";
 import { makeDesk, accessory } from "./desk.mjs";
 import { interior, workstation } from "./interiors.mjs";
@@ -555,6 +556,28 @@ function newScene(spec, environment) {
 			texture,
 			T,
 			group,
+			contact,
+		});
+	if (spec.decision)
+		selector({
+			solids,
+			spec,
+			world,
+			box,
+			group,
+			ball,
+			cylinder,
+			mat,
+			sweep,
+			vec,
+			inscription,
+			legends,
+			motion,
+			phase,
+			dark,
+			alloy,
+			T,
+			add,
 			contact,
 		});
 	const mounted = [];

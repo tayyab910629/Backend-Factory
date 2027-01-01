@@ -103,6 +103,48 @@ const plan = {
 		},
 	],
 };
+// A non-payment branch must keep input buttons paired with their two endpoints.
+const route = await proof(
+	'function draw(){return {objects:[{kind:"rack"}]}}',
+	{
+		cinema: true,
+		summary: "Access",
+		steps: [
+			{
+				...plan.steps[0],
+				framing: "decision",
+				choice: "Account found?",
+				normal: "Member",
+				other: "Visitor",
+				routeA: "Load profile",
+				routeB: "Open sign-up",
+				visualA: "database",
+				visualB: "browser",
+			},
+		],
+	},
+	{ title: "Access", ai: "local", nodes: [{ file: "member.ts", line: 1 }] },
+);
+assert.equal(route.frames.length, 2);
+assert.notEqual(route.frames[0], route.frames[1]);
+assert.deepEqual(route.report.records[0].warnings, []);
+const routeSvg = Buffer.from(
+	route.html.match(/svg\+xml;base64,([A-Za-z0-9+/=]+)/)[1],
+	"base64",
+).toString();
+const routes = JSON.parse(
+	Buffer.from(routeSvg.match(/cinema">([^<]+)/)[1], "base64").toString(),
+);
+assert.deepEqual(
+	routes.map(({ decision: d }) => [
+		d.states[d.selected],
+		d.actions[d.selected],
+	]),
+	[
+		["Member", "Load profile"],
+		["Visitor", "Open sign-up"],
+	],
+);
 const rig = await proof(
 	`function draw(i,alt){
  const x=alt?410:355,y=alt?240:271;
@@ -232,6 +274,84 @@ assert.equal(shot.framing, "handheld");
 assert.equal(shot.display.action, "Unlock Door");
 assert.equal(phone.review.passes[0].contacts.length, 2);
 assert.ok(phone.review.passes[0].contacts.every((c) => c.miss < 0.01));
+async function checkoutTest(uiSignals) {
+	let calls = 0;
+	return runAgent({
+		rows: [
+			{
+				id: "run@0",
+				method: "submitOrder",
+				file: "order.tsx",
+				line: 1,
+				uiSignals,
+			},
+		],
+		query: "How do orders work?",
+		provider: "test",
+		model: "test",
+		cinema: true,
+		generate: async () => {
+			if (++calls === 1)
+				return JSON.stringify({
+					...plan,
+					steps: [
+						{
+							...plan.steps[0],
+							heading: "Hosted Example",
+							title: "Example Checkout",
+							control: "Submit",
+							framing: "hosted",
+							setting: "Store",
+						},
+						{
+							...plan.steps[0],
+							heading: "Account",
+							title: "Account Details",
+							setting: "Shop",
+							control: "",
+							framing: "decision",
+							routeA: "",
+							routeB: "",
+							visualA: "",
+							visualB: "",
+						},
+					],
+				});
+			if (calls === 2)
+				return JSON.stringify({
+					program:
+						'function draw(){return {objects:[{kind:"box",at:[0,40,-240]}]}}',
+				});
+			return JSON.stringify({ critique: "fine", edits: [] });
+		},
+	});
+}
+await assert.rejects(checkoutTest(["returnUrl"]), /cited redirect/);
+const hosted = await checkoutTest([
+	"requires (provider=example AND returnUrl) -> browser redirect via returnUrl",
+]);
+const hostedSvg = Buffer.from(
+	hosted.html.match(/svg\+xml;base64,([A-Za-z0-9+/=]+)/)[1],
+	"base64",
+).toString();
+const [external] = JSON.parse(
+	Buffer.from(hostedSvg.match(/cinema">([^<]+)/)[1], "base64").toString(),
+);
+assert.equal(external.hosted.provider, "Example");
+assert.equal(external.hosted.title, "Example Checkout");
+const secondSlide = Buffer.from(
+	JSON.parse(hosted.html.match(/const assets=(.+);/)[1])[0][1].split(",")[1],
+	"base64",
+).toString();
+assert.equal(
+	JSON.parse(
+		Buffer.from(secondSlide.match(/cinema">([^<]+)/)[1], "base64").toString(),
+	)[0].framing,
+	"location",
+);
+assert.equal(external.display.action, "Submit");
+assert.equal(hosted.review.passes[0].contacts.length, 1);
+assert.ok(hosted.review.passes[0].contacts[0].miss < 0.01);
 const program = [
 	"function draw(i,alt){",
 	'const s=alt?"Test":"Start";',

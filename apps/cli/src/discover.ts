@@ -442,7 +442,9 @@ export function discover(root = process.cwd(), explain = false): Project {
 								return expr.text;
 							if (
 								ts.isPropertyAccessExpression(expr) &&
-								/^(has|is|can|should|allow|show)[A-Z]/.test(expr.name.text)
+								/^(?:(?:has|is|can|should|allow|show)[A-Z]|provider$|[a-zA-Z]+Url$)/.test(
+									expr.name.text,
+								)
 							)
 								return expr.name.text;
 							if (
@@ -480,7 +482,7 @@ export function discover(root = process.cwd(), explain = false): Project {
 								}
 							}
 						}
-						function guard(call: ts.CallExpression) {
+						function guard(call: ts.Node) {
 							const tests: string[] = [];
 							for (
 								let node: ts.Node = call;
@@ -515,6 +517,32 @@ export function discover(root = process.cwd(), explain = false): Project {
 						}
 						function scanUI(c: ts.Node) {
 							if (events.size >= 45) return;
+							// Record the destination field and its condition, never the URL or query parameters.
+							const redirect =
+								ts.isBinaryExpression(c) &&
+								c.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+								/^(?:(?:window|document)\.)?location(?:\.href)?$/.test(
+									c.left.getText(),
+								)
+									? c.right
+									: ts.isCallExpression(c) &&
+											/^(?:window\.)?location\.(?:assign|replace)$/.test(
+												c.expression.getText(),
+											)
+										? c.arguments[0]
+										: undefined;
+							if (
+								redirect &&
+								ts.isPropertyAccessExpression(redirect) &&
+								/^[a-zA-Z]\w{0,35}Url$/.test(redirect.name.text)
+							) {
+								const condition = guard(c);
+								events.add(
+									(condition ? "requires " + condition + " -> " : "") +
+										"browser redirect via " +
+										redirect.name.text,
+								);
+							}
 							if (
 								ts.isVariableDeclaration(c) &&
 								ts.isIdentifier(c.name) &&

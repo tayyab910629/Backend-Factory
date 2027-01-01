@@ -190,6 +190,8 @@ export function Orders(){
  if(!item.hasSpace) return setWarning("confidential text");
  setMethod("pickup");
  fetchOrderQuote(item.id);
+ if(item.provider==="example" && item.reviewUrl)window.location.href=item.reviewUrl;
+ window.location.assign("https://example.test/confidential");
  }
  return <button onClick={selectOrder}>Review</button>;
  },[])
@@ -215,9 +217,10 @@ export function Orders(){
 				"setMethod(pickup)",
 				"bound tap handler",
 				"fetchOrderQuote",
+				"requires (provider=example AND reviewUrl) -> browser redirect via reviewUrl",
 			]),
 		);
-		expect(JSON.stringify(records)).not.toContain("confidential text");
+		expect(JSON.stringify(records)).not.toContain("confidential");
 	} finally {
 		fs.unlinkSync(file);
 		fs.rmdirSync(dir);

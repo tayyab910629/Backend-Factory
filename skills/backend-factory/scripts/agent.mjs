@@ -61,11 +61,17 @@ export async function runAgent({
 							heading: str,
 							control: str,
 							setting: str,
+							routeA: str,
+							routeB: str,
+							visualA: str,
+							visualB: str,
 							framing: {
 								type: "string",
 								enum: [
+									"decision",
 									"interaction",
 									"handheld",
+									"hosted",
 									"detail",
 									"mechanism",
 									"location",
@@ -116,7 +122,40 @@ export async function runAgent({
 	if (cinema) {
 		const used = new Set();
 		for (const s of steps) {
-			const short = String(s.heading || "").trim();
+			// A UI comparison with no server destinations is still a valid illustrated choice.
+			if (
+				s.framing === "decision" &&
+				!s.routeA &&
+				!s.routeB &&
+				s.choice &&
+				s.normal &&
+				s.other &&
+				s.alternative
+			)
+				s.framing = "location";
+			if (s.framing === "decision") {
+				if (
+					![
+						s.choice,
+						s.normal,
+						s.other,
+						s.routeA,
+						s.routeB,
+						s.alternative,
+					].every((v) => typeof v === "string" && v.trim()) ||
+					s.routeA === s.routeB ||
+					s.normal === s.other
+				)
+					throw Error(
+						"A decision requires two distinct conditions and destinations",
+					);
+			} else
+				for (const key of ["routeA", "routeB", "visualA", "visualB"])
+					s[key] = "";
+			// Keep compact navigation titles consistent with the visible scene.
+			const short = String(
+				s.title?.trim() && s.title.length <= 24 ? s.title : s.heading || "",
+			).trim();
 			const generic =
 				/^(?:(?:step|scene|stage|part|chapter|action|subject|title|heading|process|review|input|output|result|failure|success|confirm|send|store|return|update|check|start|end|section|phase|status|request|choice|display|screen)\s*\d*|\d+)$/i;
 			const name = short.replace(
@@ -133,7 +172,26 @@ export async function runAgent({
 			used.add(s.heading.toLowerCase());
 			// Use the real bound handler as a portable dynamic-label hint, without forwarding JSX or inventing runtime values.
 			const ref = rows.find((r) => r.id === s.source);
+			if (s.framing === "hosted") {
+				const redirects =
+					ref?.uiSignals?.filter((v) => v.includes("browser redirect via ")) ??
+					[];
+				if (!redirects.length)
+					throw Error("Hosted scene needs a cited redirect");
+				const providers = new Set(
+					redirects
+						.map((v) => v.match(/\bprovider=([a-z-]+)/i)?.[1])
+						.filter(Boolean),
+				);
+				const name = providers.size === 1 ? [...providers][0] : "";
+				s.hostedProvider = name
+					? name.charAt(0).toUpperCase() + name.slice(1)
+					: "";
+				s.choice = s.normal = s.other = s.alternative = "";
+			}
 			if (
+				s.framing !== "decision" &&
+				s.framing !== "hosted" &&
 				ref?.uiSignals?.includes("bound tap handler") &&
 				/^(handle|on)[A-Z]/.test(ref.method)
 			) {

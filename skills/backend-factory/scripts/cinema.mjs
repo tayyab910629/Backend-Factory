@@ -145,6 +145,7 @@ export function cinemaAsset(variants, step) {
 	// Some plans list choices in question order while the program renders the default first.
 	const labels = [step.normal, step.other];
 	if (
+		step.framing !== "decision" &&
 		variants.length === 2 &&
 		labels[0] !== labels[1] &&
 		variants.every(
@@ -170,7 +171,50 @@ export function cinemaAsset(variants, step) {
 			"cinema",
 			variants.map(({ body }, index) => {
 				if (!step.framing) return cleanScene(body);
-				const handheld = step.framing === "handheld";
+				if (step.framing === "decision") {
+					const scene = cleanScene({
+						...variants[0].body,
+						actor: null,
+						display: null,
+						room: "server",
+					});
+					const visual = (v) =>
+						[
+							"card",
+							"browser",
+							"server",
+							"phone",
+							"document",
+							"database",
+						].includes(v)
+							? v
+							: "server";
+					scene.objects = scene.objects
+						.filter((o) => o.kind === "rack")
+						.slice(0, 2)
+						.map((o, i) => ({
+							...o,
+							size: [108, 290, 110],
+							at: [i ? 310 : -310, 145, -160],
+							rot: [0, i ? -14 : 14, 0],
+							move: null,
+						}));
+					return {
+						...scene,
+						framing: "decision",
+						heading: step.heading,
+						camera: [0, 7, 600, 0, 159, 6],
+						decision: {
+							selected: index,
+							question: step.choice.slice(0, 45),
+							states: labels.map((l) => l.slice(0, 32)),
+							actions: [step.routeA, step.routeB].map((l) => l.slice(0, 32)),
+							visuals: [visual(step.visualA), visual(step.visualB)],
+						},
+					};
+				}
+				const handheld =
+					step.framing === "handheld" || step.framing === "hosted";
 				const touch = step.framing === "interaction" || handheld;
 				const scene = cleanScene({
 					...body,
@@ -201,6 +245,13 @@ export function cinemaAsset(variants, step) {
 							step.heading,
 					).slice(0, 22);
 					scene.camera = [-13, 6, 258, 70, 218, 6];
+					if (step.framing === "hosted") {
+						scene.hosted = {
+							provider: step.hostedProvider || "",
+							title: step.heading.slice(0, 26),
+						};
+						scene.camera = [-20, 4, 239, 80, 211, 2];
+					}
 				}
 				if (!scene.room && ["detail", "mechanism"].includes(step.framing)) {
 					const kinds = scene.objects.map((o) => o.kind);
@@ -211,7 +262,7 @@ export function cinemaAsset(variants, step) {
 							: "studio";
 				}
 				scene.heading = step.heading;
-				scene.framing = step.framing;
+				scene.framing = handheld ? "handheld" : step.framing;
 				return scene;
 			}),
 		) +

@@ -61,7 +61,7 @@ figure.insertBefore(panel,bar);figure.append(tools);
 const button=(parent,label,action)=>{
  const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.onclick=action;parent.append(btn);return btn;
 };
-let option=0,sequence=0;
+let option=0,sequence=0,switchState;
 const track=document.createElement('div'),range=document.createElement('input'),value=document.createElement('span');
 track.className='seek';range.type='range';range.min='0';range.max='100';range.setAttribute('aria-label','Inspect motion');track.append('Inspect motion',range,value);figure.insertBefore(track,panel);
 let end=0,run=0,pending=0;
@@ -91,7 +91,7 @@ function paint(fraction){
      const scene=variants[option];track.hidden=still.matches;
      if(fraction!==undefined||still.matches){render3d(scene,fraction??1);return}
      const start=performance.now();
-     const tick=()=>{const t=Math.min(1,(performance.now()-start)/3600);sync(t);render3d(scene,t);if(t<1)run=requestAnimationFrame(tick)};
+     const tick=()=>{const t=Math.min(1,(performance.now()-start)/(scene.hosted?6100:3600));sync(t);render3d(scene,t);if(t<1)run=requestAnimationFrame(tick)};
      tick();return
    }
  }
@@ -118,7 +118,7 @@ function paint(fraction){
  img.src=uri.slice(0,split)+btoa(svg+'<!--'+(++sequence)+'-->');
 }
 function controls(){
- option=0;panel.replaceChildren();panel.hidden=true;
+ option=0;switchState=null;panel.replaceChildren();panel.hidden=true;
  const token=atob(assets[j][at].split(',')[1]).match(/<metadata id="experiment">([A-Za-z0-9+/=]+)<\/metadata>/);
  if(!token)return;
  try{
@@ -128,7 +128,8 @@ function controls(){
  title.textContent=spec.prompt;output.setAttribute('aria-live','polite');
  panel.append(title,row,output);
  const update=()=>{Array.from(row.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===option)));output.textContent=spec.states[option].detail};
- spec.states.forEach((s,i)=>button(row,s.label,()=>{cancel();option=i;update();paint()}));
+ switchState=i=>{option=i;update();paint()};
+ spec.states.forEach((s,i)=>button(row,s.label,()=>{cancel();switchState(i)}));
  update();panel.hidden=false;
  }catch{panel.hidden=true}
 }
@@ -154,8 +155,15 @@ if(document.fullscreenEnabled){
  if(next.disabled)select(0);else paint();
  if(items.length===1){paint();return}
  play.textContent="Pause";
- cancel=()=>{clearInterval(timer);timer=0;play.textContent=next.disabled?"Replay":"Play"};
- timer=setInterval(()=>{select(at+1);if(next.disabled)cancel()},4800);
+ cancel=()=>{clearTimeout(timer);timer=0;play.textContent=next.disabled?"Replay":"Play"};
+ function schedule(){
+ timer=setTimeout(()=>{
+ if(variants?.[0]?.decision&&option===0&&switchState){switchState(1);schedule();return}
+ if(next.disabled){cancel();return}
+ select(at+1);if(next.disabled&&!variants?.[0]?.decision)cancel();else schedule();
+ },variants?.[option]?.hosted?7200:4800);
+ }
+ schedule();
  };
  if(items.length===1)bar.hidden=true;
  if('IntersectionObserver' in window){const observer=new IntersectionObserver(entries=>{if(entries[0].isIntersecting){if(!still.matches&&!timer&&!option&&!at)paint();observer.disconnect()}},{threshold:.2});observer.observe(img)}
